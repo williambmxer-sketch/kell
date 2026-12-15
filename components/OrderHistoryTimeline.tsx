@@ -38,8 +38,8 @@ const OrderHistoryTimeline: React.FC<{ entries: GroupedOrderHistory[] }> = ({ en
           const { label, tone, description } = getHistoryPresentation(entry);
           const style = tones[tone];
           return (
-            <li key={entry.id} className="grid grid-cols-[3rem_1rem_minmax(0,1fr)] gap-x-2 pb-2 last:pb-0">
-              <div className="pt-2 text-right">
+            <li key={entry.id} className="grid grid-cols-[2rem_0.75rem_minmax(0,1fr)] gap-x-1.5 pb-2 last:pb-0">
+              <div className="pt-2 text-left">
                 {firstOfDay && (
                   <div title={date.full}>
                     <p className="text-base font-bold leading-5 text-slate-900 dark:text-dark-text">{date.day}</p>

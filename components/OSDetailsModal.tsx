@@ -1246,7 +1246,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </nav>
           )}
 
-          <main className="flex-1 overflow-y-auto p-6 bg-white dark:bg-dark-card custom-scrollbar transition-colors">
+          <main className={`flex-1 overflow-y-auto bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6'}`}>
             {showScheduling ? (
               <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex items-center gap-4 shadow-inner transition-colors">
