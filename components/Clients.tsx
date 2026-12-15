@@ -1,342 +1,238 @@
-
-import React, { useContext, useState, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { Archive, Car, Eye, Link2, Pencil, Plus, Search, Trash2, User, UserRoundCheck, UserRoundMinus, Users, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
-import { User, Phone, Mail, Car, CreditCard, Plus, Search, Edit3, Trash2, X, AlertTriangle } from 'lucide-react';
-import ClientModal from './ClientModal';
-import VehicleModal from './VehicleModal';
 import { Client, Vehicle } from '../types';
+import ClientModal from './ClientModal';
+import ClientDetailsModal from './ClientDetailsModal';
+import VehicleModal from './VehicleModal';
+
+const actionClass = 'inline-flex items-center justify-center p-2 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-dark-secondary dark:hover:bg-dark-elevated dark:hover:text-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+const normalize = (value: string | number | null | undefined) =>
+  String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const Clients: React.FC = () => {
   const context = useContext(WorkshopContext);
   const [searchTerm, setSearchTerm] = useState('');
-
-  // Modals state
+  const [view, setView] = useState<'active' | 'inactive'>('active');
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
-  const [vehicleModalConfig, setVehicleModalConfig] = useState<{ clientId: string; vehicle?: Vehicle | null } | null>(null);
-  const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
-  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
-  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [clientModalOpen, setClientModalOpen] = useState(false);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [vehicleModalConfig, setVehicleModalConfig] = useState<{ clientId: string; vehicle?: Vehicle } | null>(null);
+  const [vehicleToRemove, setVehicleToRemove] = useState<Vehicle | null>(null);
+  const [statusChange, setStatusChange] = useState<Client | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
 
-  if (!context) return null;
-  const { clients, vehicles, orders, addClient, updateClient, deleteClient, addVehicle, updateVehicle, deleteVehicle } = context;
+  const clients = context?.clients ?? [];
+  const vehicles = context?.vehicles ?? [];
+  const orders = context?.orders ?? [];
+
+  const vehiclesByClient = useMemo(() => {
+    const grouped = new Map<string, Vehicle[]>();
+    vehicles.forEach(vehicle => {
+      const list = grouped.get(vehicle.clientId) ?? [];
+      list.push(vehicle);
+      grouped.set(vehicle.clientId, list);
+    });
+    return grouped;
+  }, [vehicles]);
+
+  const ordersByVehicle = useMemo(() => {
+    const grouped = new Map<string, typeof orders>();
+    orders.forEach(order => {
+      const list = grouped.get(order.vehicleId) ?? [];
+      list.push(order);
+      grouped.set(order.vehicleId, list);
+    });
+    return grouped;
+  }, [orders]);
 
   const filteredClients = useMemo(() => {
-    if (!searchTerm) return clients;
-    const lowerSearch = searchTerm.toLowerCase();
-
-    return clients.filter(c => {
-      // 1. Check Client Details
-      if (
-        c.name.toLowerCase().includes(lowerSearch) ||
-        c.cpf.includes(searchTerm) ||
-        c.phone.includes(searchTerm) ||
-        c.email?.toLowerCase().includes(lowerSearch)
-      ) return true;
-
-      // 2. Check Linked Vehicles
-      const clientVehicles = vehicles.filter(v => v.clientId === c.id);
-      const vehicleMatch = clientVehicles.some(v =>
-        v.model.toLowerCase().includes(lowerSearch) ||
-        v.brand.toLowerCase().includes(lowerSearch) ||
-        v.plate.toLowerCase().includes(lowerSearch) ||
-        v.color.toLowerCase().includes(lowerSearch)
+    const query = normalize(searchTerm.trim());
+    return clients.filter(client => {
+      if ((client.active === false) !== (view === 'inactive')) return false;
+      if (!query) return true;
+      if ([client.name, client.id, client.cpf, client.phone, client.email, client.city].some(value => normalize(value).includes(query))) return true;
+      return (vehiclesByClient.get(client.id) ?? []).some(vehicle =>
+        [vehicle.model, vehicle.brand, vehicle.plate, vehicle.color].some(value => normalize(value).includes(query)) ||
+        (ordersByVehicle.get(vehicle.id) ?? []).some(order =>
+          [order.id, order.reportedFault, order.diagnosis, new Date(order.createdAt).toLocaleDateString('pt-BR')].some(value => normalize(value).includes(query))
+        )
       );
-      if (vehicleMatch) return true;
-
-      // 3. Check Service History (Orders for client's vehicles)
-      const clientVehicleIds = clientVehicles.map(v => v.id);
-      const clientOrders = orders.filter(o => clientVehicleIds.includes(o.vehicleId));
-
-      const historyMatch = clientOrders.some(o =>
-        o.id.toLowerCase().includes(lowerSearch) ||
-        o.reportedFault.toLowerCase().includes(lowerSearch) ||
-        (o.diagnosis && o.diagnosis.toLowerCase().includes(lowerSearch)) ||
-        new Date(o.createdAt).toLocaleDateString('pt-BR').includes(searchTerm)
-      );
-
-      return historyMatch;
     });
-  }, [clients, vehicles, orders, searchTerm]);
+  }, [clients, view, searchTerm, vehiclesByClient, ordersByVehicle]);
 
-  const handleSaveClient = (client: Client) => {
-    if (clients.some(c => c.id === client.id)) {
-      updateClient(client.id, client);
-    } else {
-      addClient(client);
-    }
-    setIsClientModalOpen(false);
+  useEffect(() => {
+    if (!statusChange && !vehicleToRemove) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingStatus) {
+        setStatusChange(null);
+        setVehicleToRemove(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [statusChange, vehicleToRemove, savingStatus]);
+
+  if (!context) return null;
+  const { addClient, updateClient, addVehicle, updateVehicle, deleteVehicle } = context;
+  const activeCount = clients.filter(client => client.active !== false).length;
+  const inactiveCount = clients.length - activeCount;
+  const detailsClient = clients.find(client => client.id === detailsId);
+
+  const saveClient = async (client: Client) => {
+    const existing = clients.find(item => item.id === client.id);
+    const { active, ...fields } = client;
+    const saved = existing
+      ? await updateClient(client.id, fields)
+      : await addClient(client);
+    if (!saved) return false;
+    setClientModalOpen(false);
     setEditingClient(null);
+    return true;
   };
 
-  const handleSaveVehicle = (vehicle: Vehicle) => {
-    if (vehicles.some(v => v.id === vehicle.id)) {
-      updateVehicle(vehicle.id, vehicle);
-    } else {
-      addVehicle(vehicle);
-    }
+  const saveVehicle = async (vehicle: Vehicle) => {
+    const saved = vehicles.some(item => item.id === vehicle.id)
+      ? await updateVehicle(vehicle.id, vehicle)
+      : await addVehicle(vehicle);
+    if (!saved) return false;
     setVehicleModalConfig(null);
+    return true;
   };
 
-  const confirmDeleteVehicle = () => {
-    if (vehicleToDelete) {
-      deleteVehicle(vehicleToDelete.id);
-      setVehicleToDelete(null);
-    }
+  const changeStatus = async () => {
+    if (!statusChange || savingStatus) return;
+    const active = statusChange.active === false;
+    setSavingStatus(true);
+    const saved = await updateClient(statusChange.id, { active });
+    setSavingStatus(false);
+    setStatusChange(null);
+    if (saved) toast.success(active ? 'Cliente reativado.' : 'Cliente inativado.');
   };
 
-  const confirmDeleteClient = () => {
-    if (clientToDelete && deleteConfirmation.toLowerCase() === 'excluir') {
-      deleteClient(clientToDelete.id);
-      setClientToDelete(null);
-      setDeleteConfirmation('');
-    }
+  const openVehicle = (clientId: string, vehicle?: Vehicle) => {
+    setDetailsId(null);
+    setVehicleModalConfig({ clientId, vehicle });
   };
 
   return (
-    <div className="flex-1 flex flex-col p-6 space-y-6 overflow-hidden bg-slate-100/50 dark:bg-slate-950/50 transition-colors duration-300">
+    <div className="flex-1 min-h-0 flex flex-col p-4 md:p-6 gap-5 overflow-hidden bg-slate-100/50 dark:bg-dark-root/50">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight uppercase transition-colors">Clientes & Frota</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-widest">Base de dados unificada</p>
+          <h1 className="text-xl font-black text-slate-900 dark:text-dark-text tracking-tight uppercase">Clientes & Frota</h1>
+          <p className="text-slate-500 dark:text-dark-secondary text-[10px] font-bold uppercase tracking-widest">Base de dados unificada</p>
         </div>
-
         <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Pesquisa avançada"
-              className="pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs w-56 md:w-64 focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          <div className="relative flex-1">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input type="search" aria-label="Pesquisar clientes e veículos" placeholder="Pesquisa avançada"
+              className="w-full md:w-64 pl-9 pr-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 dark:text-dark-text"
+              value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
           </div>
-          <button
-            onClick={() => {
-              setEditingClient(null);
-              setIsClientModalOpen(true);
-            }}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20 active:scale-95"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Novo
+          <button type="button" onClick={() => { setEditingClient(null); setClientModalOpen(true); }}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm">
+            <Plus size={16} /> Novo
           </button>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-6">
-          {filteredClients.length > 0 ? filteredClients.map(client => {
-            const clientVehicles = vehicles.filter(v => v.clientId === client.id);
-
-            return (
-              <div key={client.id} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 hover:border-indigo-300 dark:hover:border-indigo-500 transition-all group flex flex-col shadow-sm">
-
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-300 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-500/20 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-all">
-                      <User className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm uppercase tracking-tight truncate max-w-[150px] transition-colors">{client.name}</h3>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-black text-slate-300 dark:text-slate-500 bg-slate-50 dark:bg-slate-700/50 px-1 rounded">#{client.id}</span>
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{client.cpf}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => {
-                        setEditingClient(client);
-                        setIsClientModalOpen(true);
-                      }}
-                      className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg transition-colors"
-                      title="Editar"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setClientToDelete(client);
-                        setDeleteConfirmation('');
-                      }}
-                      className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-lg transition-colors"
-                      title="Excluir"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 mb-4">
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">
-                    <Phone className="w-3 h-3 text-slate-300 dark:text-slate-500" /> {client.phone}
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">
-                    <Mail className="w-3 h-3 text-slate-300 dark:text-slate-500" /> {client.email}
-                  </div>
-                </div>
-
-                <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-700/50">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                      <Car className="w-3 h-3" /> Frota ({clientVehicles.length})
-                    </span>
-                    <button
-                      onClick={() => setVehicleModalConfig({ clientId: client.id })}
-                      className="text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest hover:underline flex items-center gap-1"
-                    >
-                      + Vincular
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {clientVehicles.slice(0, 3).map(v => (
-                      <div
-                        key={v.id}
-                        className="bg-slate-50 dark:bg-slate-700/30 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded-lg flex items-center gap-2 group/car hover:border-indigo-200 dark:hover:border-indigo-500/50 transition-all cursor-pointer"
-                        onClick={() => setVehicleModalConfig({ clientId: client.id, vehicle: v })}
-                      >
-                        <span className="text-[9px] font-black text-slate-700 dark:text-slate-200 uppercase">{v.model}</span>
-                        <span className="text-[8px] font-mono font-bold text-slate-400">{v.plate}</span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setVehicleToDelete(v);
-                          }}
-                          className="p-0.5 hover:text-red-500 dark:hover:text-red-400 opacity-0 group-hover/car:opacity-100 transition-opacity"
-                        >
-                          <X className="w-2.5 h-2.5" />
-                        </button>
-                      </div>
-                    ))}
-                    {clientVehicles.length > 3 && (
-                      <div className="px-2 py-1 rounded-lg border border-dashed border-slate-200 dark:border-slate-600 text-[8px] font-bold text-slate-400">
-                        +{clientVehicles.length - 3} mais
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          }) : (
-            <div className="col-span-full h-48 flex flex-col items-center justify-center bg-white/50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl transition-colors">
-              <User className="w-8 h-8 text-slate-200 dark:text-slate-600 mb-2" />
-              <p className="text-slate-400 dark:text-slate-500 font-bold text-[10px] uppercase tracking-widest">Nenhum registro encontrado</p>
-            </div>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-2" aria-label="Status dos clientes">
+        <button type="button" aria-pressed={view === 'active'} onClick={() => setView('active')}
+          className={'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ' + (view === 'active' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary')}>
+          <Users size={15} /> Ativos <span className="opacity-75">{activeCount}</span>
+        </button>
+        <button type="button" aria-pressed={view === 'inactive'} onClick={() => setView('inactive')}
+          className={'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ' + (view === 'inactive' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary')}>
+          <Archive size={15} /> Inativos <span className="opacity-75">{inactiveCount}</span>
+        </button>
       </div>
 
-      {/* Client Modal */}
-      {(isClientModalOpen || editingClient) && (
-        <ClientModal
-          client={editingClient}
-          onClose={() => {
-            setIsClientModalOpen(false);
-            setEditingClient(null);
-          }}
-          onSave={handleSaveClient}
-        />
-      )}
+      <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">
+        <table className="w-full min-w-[650px] text-left border-collapse">
+          <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-primary">
+            <tr className="text-[10px] uppercase tracking-widest font-bold text-slate-500 dark:text-dark-secondary border-b border-slate-200 dark:border-dark-border">
+              <th scope="col" className="px-4 py-3">Cliente</th>
+              <th scope="col" className="px-4 py-3">Contato</th>
+              <th scope="col" className="px-4 py-3">Frota</th>
+              <th scope="col" className="px-4 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-dark-border">
+            {filteredClients.map(client => {
+              const count = vehiclesByClient.get(client.id)?.length ?? 0;
+              return (
+                <tr key={client.id} className="hover:bg-slate-50 dark:hover:bg-dark-elevated/40 transition-colors">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"><User size={18} /></span>
+                      <div>
+                        <p className="text-sm font-bold text-slate-900 dark:text-dark-text">{client.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-dark-secondary">#{client.id} {client.cpf ? ' · ' + client.cpf : ''}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-dark-text">{client.phone || '—'}</p>
+                    {client.email && <p className="text-xs text-slate-500 dark:text-dark-secondary break-all">{client.email}</p>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-dark-secondary"><Car size={16} /> {count}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end items-center gap-1">
+                      <button type="button" className={actionClass} title="Ver detalhes" aria-label={'Ver detalhes de ' + client.name} onClick={() => setDetailsId(client.id)}><Eye size={18} /></button>
+                      <button type="button" className={actionClass} title="Editar cliente" aria-label={'Editar ' + client.name} onClick={() => { setEditingClient(client); setClientModalOpen(true); }}><Pencil size={17} /></button>
+                      {view === 'active' && <button type="button" className={actionClass} title="Vincular veículo" aria-label={'Vincular veículo a ' + client.name} onClick={() => openVehicle(client.id)}><Link2 size={18} /></button>}
+                      <button type="button" className={actionClass} title={view === 'active' ? 'Inativar cliente' : 'Reativar cliente'}
+                        aria-label={(view === 'active' ? 'Inativar ' : 'Reativar ') + client.name} onClick={() => setStatusChange(client)}>
+                        {view === 'active' ? <UserRoundMinus size={18} /> : <UserRoundCheck size={18} />}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!filteredClients.length && <div className="flex flex-col items-center justify-center gap-2 py-16 text-slate-400">
+          <Users size={28} /><p className="text-sm font-semibold">{searchTerm ? 'Nenhum cliente encontrado.' : view === 'active' ? 'Nenhum cliente ativo.' : 'Nenhum cliente inativo.'}</p>
+        </div>}
+      </div>
 
-      {/* Vehicle Modal */}
-      {vehicleModalConfig && (
-        <VehicleModal
-          clientId={vehicleModalConfig.clientId}
-          vehicle={vehicleModalConfig.vehicle}
-          onClose={() => setVehicleModalConfig(null)}
-          onSave={handleSaveVehicle}
-        />
-      )}
+      {clientModalOpen && <ClientModal client={editingClient} onClose={() => { setClientModalOpen(false); setEditingClient(null); }} onSave={saveClient} />}
+      {detailsClient && <ClientDetailsModal client={detailsClient} vehicles={vehiclesByClient.get(detailsClient.id) ?? []}
+        onClose={() => setDetailsId(null)} onLinkVehicle={() => openVehicle(detailsClient.id)}
+        onEditVehicle={vehicle => openVehicle(detailsClient.id, vehicle)}
+        onRemoveVehicle={vehicle => { setDetailsId(null); setVehicleToRemove(vehicle); }} />}
+      {vehicleModalConfig && <VehicleModal clientId={vehicleModalConfig.clientId} vehicle={vehicleModalConfig.vehicle}
+        onClose={() => setVehicleModalConfig(null)} onSave={saveVehicle} />}
 
-      {/* Vehicle Deletion Confirmation Modal */}
-      {vehicleToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setVehicleToDelete(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full p-6 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-            <div className="flex flex-col items-center text-center space-y-4">
-              <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center mb-1">
-                <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-500" />
-              </div>
-
-              <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-slate-100 leading-tight mb-2">Remover Veículo?</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
-                  Tem certeza que deseja remover o veículo <span className="text-slate-800 dark:text-slate-200 font-black">{vehicleToDelete.model}</span> <span className="font-mono text-slate-400">({vehicleToDelete.plate})</span> da frota deste cliente?
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 w-full pt-2">
-                <button
-                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs uppercase tracking-widest rounded-xl transition-colors"
-                  onClick={() => setVehicleToDelete(null)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-lg shadow-red-200 dark:shadow-red-900/20 transition-all active:scale-95"
-                  onClick={confirmDeleteVehicle}
-                >
-                  Confirmar
-                </button>
-              </div>
+      {(statusChange || vehicleToRemove) && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => { if (!savingStatus) { setStatusChange(null); setVehicleToRemove(null); } }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="client-action-title" onClick={event => event.stopPropagation()}
+            className="w-full max-w-sm p-5 rounded-2xl bg-white dark:bg-dark-card shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <h2 id="client-action-title" className="text-lg font-bold text-slate-900 dark:text-dark-text">
+                {statusChange ? (statusChange.active === false ? 'Reativar cliente?' : 'Inativar cliente?') : 'Remover veículo?'}
+              </h2>
+              <button type="button" className={actionClass} aria-label="Fechar" disabled={savingStatus}
+                onClick={() => { setStatusChange(null); setVehicleToRemove(null); }}><X size={17} /></button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Client Deletion Confirmation Modal */}
-      {clientToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setClientToDelete(null)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full p-6 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-            <div className="flex flex-col items-center text-center space-y-4">
-              <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-2xl flex items-center justify-center mb-1">
-                <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-500" />
-              </div>
-
-              <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-slate-100 leading-tight mb-2">Excluir Cliente?</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mb-2">
-                  Você está prestes a excluir o cliente <span className="text-slate-800 dark:text-slate-200 font-black">{clientToDelete.name}</span>.
-                </p>
-                <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-xl text-xs font-bold leading-relaxed mb-4">
-                  <span className="block mb-1">⚠️ ATENÇÃO E PERIGO:</span>
-                  Isso excluirá também <span className="underline">{vehicles.filter(v => v.clientId === clientToDelete.id).length} veículos</span> vinculados e todo o histórico de serviços.
-                </div>
-                <p className="text-xs text-slate-400 font-medium mb-2">
-                  Digite <span className="font-mono font-bold text-slate-600 dark:text-slate-300">excluir</span> abaixo para confirmar:
-                </p>
-                <input
-                  type="text"
-                  value={deleteConfirmation}
-                  onChange={(e) => setDeleteConfirmation(e.target.value)}
-                  placeholder="excluir"
-                  className="w-full text-center py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-100 dark:focus:ring-red-900/30"
-                  autoFocus
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 w-full pt-2">
-                <button
-                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs uppercase tracking-widest rounded-xl transition-colors"
-                  onClick={() => {
-                    setClientToDelete(null);
-                    setDeleteConfirmation('');
-                  }}
-                >
-                  Cancelar
-                </button>
-                <button
-                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-lg shadow-red-200 dark:shadow-red-900/20 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
-                  onClick={confirmDeleteClient}
-                  disabled={deleteConfirmation.toLowerCase() !== 'excluir'}
-                >
-                  Excluir
-                </button>
-              </div>
+            <p className="text-sm text-slate-600 dark:text-dark-secondary">
+              {statusChange
+                ? statusChange.name + (statusChange.active === false ? ' voltará à lista de clientes ativos.' : ' ficará disponível em Inativos. Seus veículos e históricos serão mantidos.')
+                : 'O veículo ' + vehicleToRemove?.model + ' (' + vehicleToRemove?.plate + ') será removido. Ordens existentes podem perder o vínculo com ele.'}
+            </p>
+            <div className="flex justify-end gap-2 mt-5">
+              <button type="button" autoFocus disabled={savingStatus} className="px-3 py-2 rounded-lg text-sm font-bold text-slate-600 dark:text-dark-secondary bg-slate-100 dark:bg-dark-elevated"
+                onClick={() => { setStatusChange(null); setVehicleToRemove(null); }}>Cancelar</button>
+              <button type="button" disabled={savingStatus}
+                className={'px-3 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-50 ' + (vehicleToRemove ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700')}
+                onClick={() => { if (statusChange) void changeStatus(); else if (vehicleToRemove) { void deleteVehicle(vehicleToRemove.id); setVehicleToRemove(null); } }}>
+                {vehicleToRemove ? <span className="flex items-center gap-1"><Trash2 size={15} /> Remover</span> : savingStatus ? 'Salvando...' : 'Confirmar'}
+              </button>
             </div>
           </div>
         </div>

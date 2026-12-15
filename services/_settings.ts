@@ -1,37 +1,6 @@
-import { User, WorkshopSettings } from '../types';
-import { supabase, getNextId, getUserId } from './_client';
-import { mapUserFromDB, mapSettingsFromDB } from './_mappers';
-
-// USERS
-export const fetchUsers = async (): Promise<User[]> => {
-    const { data, error } = await supabase.from('usuarios').select('*');
-    if (error) throw error;
-    return data.map(mapUserFromDB);
-};
-
-export const createUser = async (user: Omit<User, 'id'>): Promise<User> => {
-    const id = await getNextId('usuarios');
-    const { data, error } = await supabase.from('usuarios').insert({
-        id,
-        nome: user.name,
-        papel: user.role
-    }).select().single();
-    if (error) throw error;
-    return mapUserFromDB(data);
-};
-
-export const updateUser = async (id: string, updates: Partial<User>) => {
-    const dbUpdates: any = {};
-    if (updates.name) dbUpdates.nome = updates.name;
-    if (updates.role) dbUpdates.papel = updates.role;
-    const { error } = await supabase.from('usuarios').update(dbUpdates).eq('id', id);
-    if (error) throw error;
-};
-
-export const deleteUser = async (id: string) => {
-    const { error } = await supabase.from('usuarios').delete().eq('id', id);
-    if (error) throw error;
-};
+import { WorkshopSettings } from '../types';
+import { supabase } from './_client';
+import { mapSettingsFromDB } from './_mappers';
 
 // SETTINGS
 export const fetchSettings = async (): Promise<WorkshopSettings | null> => {

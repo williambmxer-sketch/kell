@@ -5,10 +5,11 @@ import { Client } from '../types';
 interface ClientModalProps {
   client?: Client | null;
   onClose: () => void;
-  onSave: (client: Client) => void;
+  onSave: (client: Client) => Promise<boolean>;
 }
 
 const ClientModal: React.FC<ClientModalProps> = ({ client, onClose, onSave }) => {
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState<Client>({
     id: `c-${Date.now()}`,
     name: '',
@@ -27,15 +28,21 @@ const ClientModal: React.FC<ClientModalProps> = ({ client, onClose, onSave }) =>
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !isSaving) onClose();
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+  }, [onClose, isSaving]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      await onSave(formData);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   /* Logic for CEP Autofill */
@@ -70,7 +77,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ client, onClose, onSave }) =>
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
+      onClick={() => { if (!isSaving) onClose(); }}
     >
       <div
         className="bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 max-h-[85vh]"
@@ -85,7 +92,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ client, onClose, onSave }) =>
               Informações do Proprietário
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
+          <button onClick={onClose} disabled={isSaving} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
         </header>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1">
@@ -224,10 +231,11 @@ const ClientModal: React.FC<ClientModalProps> = ({ client, onClose, onSave }) =>
           <div className="pt-2">
             <button
               type="submit"
+              disabled={isSaving}
               className="w-full py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
               <Save className="w-3.5 h-3.5" />
-              {client ? 'Atualizar Cliente' : 'Confirmar Cadastro'}
+              {isSaving ? 'Salvando...' : client ? 'Atualizar Cliente' : 'Confirmar Cadastro'}
             </button>
           </div>
         </form>

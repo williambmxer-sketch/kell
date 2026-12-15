@@ -1,12 +1,12 @@
 
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   LogOut,
   ChevronRight,
-  Maximize,
-  Minimize,
+  PanelLeftOpen,
+  PanelLeftClose,
 } from 'lucide-react';
 
 import { WorkshopContext } from '../App';
@@ -14,38 +14,17 @@ import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
 
 const Sidebar: React.FC = () => {
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFullScreen, setIsFullScreen] = useState(false);
   const context = React.useContext(WorkshopContext);
-  const { theme, sidebarMode } = useTheme();
-
-  React.useEffect(() => {
-    const handleFullScreenChange = () => {
-      setIsFullScreen(!!document.fullscreenElement);
-    };
-    document.addEventListener('fullscreenchange', handleFullScreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
-  }, []);
-
-  const toggleFullScreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch (err) {
-      console.error('Error toggling full-screen mode:', err);
-    }
-  };
+  const { theme, sidebarMode, setSidebarMode } = useTheme();
 
   const settings = context?.settings;
 
-  const isCollapsed = React.useMemo(() => {
-    if (sidebarMode === 'fixed-open') return false;
-    if (sidebarMode === 'fixed-closed') return true;
-    return !isHovered;
-  }, [sidebarMode, isHovered]);
+  // Preferências antigas em modo automático começam recolhidas.
+  const isCollapsed = sidebarMode !== 'fixed-open';
+  const textVisibility = isCollapsed
+    ? 'invisible opacity-0 transition-none'
+    : 'visible opacity-100 transition-opacity duration-150 delay-200';
+  const companyName = settings?.nome_oficina || 'Oficina Master';
 
   const navItems = [
     { to: '/dashboard', imgSrc: '/icon/kanban.png', label: 'Dashboard' },
@@ -58,11 +37,9 @@ const Sidebar: React.FC = () => {
 
   return (
     <div
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
       className={`
-        relative h-screen flex flex-col shrink-0 z-50
-        transition-all duration-300 ease-in-out
+        relative h-screen flex flex-col shrink-0 z-50 overflow-hidden
+        transition-[width] duration-200 ease-in-out
         bg-white dark:bg-dark-sidebar
         border-r border-slate-200 dark:border-dark-border
         ${isCollapsed ? 'w-20' : 'w-64'}
@@ -75,21 +52,21 @@ const Sidebar: React.FC = () => {
             <img
               src={settings.logo_url}
               alt="Logo"
-              className="w-10 h-10 rounded-lg object-cover shadow-sm bg-slate-50 dark:bg-dark-card"
+              className="w-10 h-10 shrink-0 rounded-lg object-cover shadow-sm bg-slate-50 dark:bg-dark-card"
             />
           ) : (
-            <div className="bg-crimson p-2 rounded-lg shrink-0 shadow-lg shadow-red-900/30">
+            <div className="bg-indigo-600 p-2 rounded-lg shrink-0 shadow-sm">
               <SettingsIcon className="w-6 h-6 text-white" />
             </div>
           )}
 
-          <h1 className={`
-            text-lg font-bold text-slate-900 dark:text-slate-100
-            tracking-tight whitespace-nowrap overflow-hidden
-            transition-all duration-300 ease-in-out
-            ${isCollapsed ? 'opacity-0 w-0 -translate-x-2' : 'opacity-100 w-auto translate-x-0 delay-150'}
-          `}>
-            {settings?.nome_oficina || 'Oficina Master'}
+          <h1
+            title={companyName}
+            aria-hidden={isCollapsed}
+            className={`min-w-0 flex-1 text-sm leading-tight font-bold text-slate-900 dark:text-dark-text tracking-tight break-words overflow-hidden ${textVisibility}`}
+            style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}
+          >
+            {companyName}
           </h1>
         </div>
 
@@ -99,33 +76,26 @@ const Sidebar: React.FC = () => {
             <NavLink
               key={item.to}
               to={item.to}
+              aria-label={item.label}
+              title={isCollapsed ? item.label : undefined}
               className={({ isActive }) =>
                 `flex items-center py-3 pl-2 pr-3 rounded-xl transition-all group relative overflow-hidden whitespace-nowrap border ${isActive
-                  ? 'bg-crimson-light text-crimson-text border-crimson/20 dark:bg-crimson-light dark:text-crimson-text'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-dark-hover hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-dark-elevated dark:text-dark-text dark:border-dark-border-strong'
+                  : 'border-transparent text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-hover hover:text-slate-900 dark:hover:text-dark-text'
                 }`
               }
             >
-              <div className="flex items-center gap-3">
-                <img
-                  src={item.imgSrc}
-                  alt={item.label}
-                  className={`w-6 h-6 shrink-0 transition-transform group-hover:scale-110 object-contain ${theme === 'dark' ? 'invert opacity-75' : ''}`}
-                />
-                <span className={`
-                  font-semibold text-sm
-                  transition-all duration-300 ease-in-out
-                  ${isCollapsed ? 'opacity-0 w-0 -translate-x-2' : 'opacity-100 w-auto translate-x-0 delay-100'}
-                `}>
-                  {item.label}
-                </span>
-              </div>
-
-              <ChevronRight className={`
-                absolute right-3 w-4 h-4 text-current
-                transition-all duration-300
-                ${!isCollapsed ? 'opacity-0 group-hover:opacity-60' : 'opacity-0'}
-              `} />
+              <img
+                src={item.imgSrc}
+                alt=""
+                className={`w-6 h-6 shrink-0 transition-transform group-hover:scale-110 object-contain ${theme === 'dark' ? 'invert opacity-75' : ''}`}
+              />
+              <span className={`absolute left-11 font-semibold text-sm whitespace-nowrap ${textVisibility}`} aria-hidden="true">
+                {item.label}
+              </span>
+              <span className={`absolute right-3 pointer-events-none ${textVisibility}`} aria-hidden="true">
+                <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-60 transition-opacity" />
+              </span>
             </NavLink>
           ))}
         </nav>
@@ -134,34 +104,22 @@ const Sidebar: React.FC = () => {
       {/* ── FOOTER ─────────────────────────────── */}
       <div className="mt-auto p-5 py-6 border-t border-slate-100 dark:border-dark-border space-y-1">
 
-        {/* Fullscreen toggle */}
-        <div
-          onClick={toggleFullScreen}
-          title={isFullScreen ? 'Sair da Tela Cheia' : 'Tela Cheia'}
-          className={`
-            flex items-center justify-between w-full pl-2 pr-2 py-2
-            rounded-xl transition-colors group cursor-pointer
-            ${isFullScreen
-              ? 'text-crimson-text bg-crimson-light border border-crimson/20'
-              : 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-dark-hover'
-            }
-          `}
+        <button
+          type="button"
+          onClick={() => setSidebarMode(isCollapsed ? 'fixed-open' : 'fixed-closed')}
+          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+          title={isCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+          className="flex items-center gap-3 w-full pl-2 py-2 rounded-xl text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-hover hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
         >
-          <div className="flex items-center gap-3">
-            {isFullScreen
-              ? <Minimize className="w-5 h-5 shrink-0 text-crimson-text" />
-              : <Maximize className="w-5 h-5 shrink-0 text-slate-400 dark:text-slate-500 group-hover:text-crimson" />
-            }
-          </div>
-          {!isCollapsed && (
-            <div className={`w-8 h-4 rounded-full p-0.5 transition-colors ${isFullScreen ? 'bg-crimson' : 'bg-slate-300 dark:bg-dark-elevated'}`}>
-              <div className={`w-3 h-3 bg-white rounded-full shadow-sm transition-transform ${isFullScreen ? 'translate-x-4' : 'translate-x-0'}`} />
-            </div>
-          )}
-        </div>
+          {isCollapsed ? <PanelLeftOpen className="w-5 h-5 shrink-0" /> : <PanelLeftClose className="w-5 h-5 shrink-0" />}
+          <span aria-hidden="true" className={`font-semibold text-sm whitespace-nowrap ${textVisibility}`}>Recolher menu</span>
+        </button>
 
         {/* Logout */}
         <button
+          aria-label="Sair do Sistema"
+          title={isCollapsed ? 'Sair do Sistema' : undefined}
           onClick={async () => {
             try {
               await signOut();
@@ -172,12 +130,11 @@ const Sidebar: React.FC = () => {
           }}
           className="flex items-center gap-3 w-full pl-2 py-2 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl transition-colors group"
         >
-          <LogOut className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110 text-slate-400 dark:text-slate-500 group-hover:text-red-600 dark:group-hover:text-priority-high" />
-          <span className={`
-            font-semibold text-sm text-slate-400 dark:text-slate-500
+          <LogOut className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110 text-slate-400 dark:text-dark-muted group-hover:text-red-600 dark:group-hover:text-priority-high" />
+          <span aria-hidden="true" className={`
+            font-semibold text-sm text-slate-400 dark:text-dark-muted
             group-hover:text-red-600 dark:group-hover:text-priority-high
-            whitespace-nowrap transition-all duration-300 ease-in-out
-            ${isCollapsed ? 'opacity-0 w-0 -translate-x-2' : 'opacity-100 w-auto translate-x-0 delay-100'}
+            whitespace-nowrap ${textVisibility}
           `}>
             Sair do Sistema
           </span>

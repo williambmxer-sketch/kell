@@ -5,6 +5,7 @@ import {
     OrderItem, ChecklistItem, OSStatus, Priority, VehicleCategory,
     OrderDocument
 } from '../types';
+import { DEFAULT_MECHANIC_COLOR } from '../utils/mechanicAppearance';
 
 // ============================================================================
 // MOCK DATA STORE
@@ -19,7 +20,7 @@ interface DataStore {
     vehicles: Vehicle[];
     inventory: InventoryItem[];
     services: Service[];
-    users: User[];
+    users: (User & { active?: boolean; color?: string; photoPath?: string | null })[];
     transactions: Transaction[];
     gearboxes: Gearbox[];
     settings: WorkshopSettings | null;
@@ -144,24 +145,27 @@ const delay = (ms = 400) => new Promise(resolve => setTimeout(resolve, ms));
 // SERVICE IMPLEMENTATION
 // ============================================================================
 
-// --- Users ---
-export const fetchUsers = async (): Promise<User[]> => { await delay(); return store.users; }
-export const createUser = async (u: Omit<User, 'id'>): Promise<User> => {
+// --- Mecânicos ---
+export const fetchMechanics = async () => {
     await delay();
-    const newUser = { ...u, id: crypto.randomUUID() };
-    store = { ...store, users: [...store.users, newUser] };
-    saveStore(store);
-    return newUser;
+    return store.users.filter(user => user.role === 'MECHANIC')
+        .map(user => ({ id: user.id, name: user.name, active: user.active !== false, color: user.color ?? DEFAULT_MECHANIC_COLOR, photoPath: user.photoPath ?? null }));
 };
-export const updateUser = async (id: string, u: Partial<User>) => {
+export const createMechanic = async (name: string, appearance = { color: DEFAULT_MECHANIC_COLOR, photoPath: null as string | null }) => {
     await delay();
-    store = { ...store, users: store.users.map(x => x.id === id ? { ...x, ...u } : x) };
+    const user: User & { active: boolean; color: string; photoPath: string | null } = { id: crypto.randomUUID(), name, role: 'MECHANIC', active: true, ...appearance };
+    store = { ...store, users: [...store.users, user] };
     saveStore(store);
+    return { id: user.id, name: user.name, active: user.active, color: user.color, photoPath: user.photoPath };
 };
-export const deleteUser = async (id: string) => {
+export const updateMechanic = async (id: string, updates: { name?: string; active?: boolean; color?: string; photoPath?: string | null }) => {
     await delay();
-    store = { ...store, users: store.users.filter(x => x.id !== id) };
+    const user = store.users.find(item => item.id === id && item.role === 'MECHANIC');
+    if (!user) throw new Error('Mecânico não encontrado.');
+    const updated = { ...user, ...updates };
+    store = { ...store, users: store.users.map(item => item.id === id ? updated : item) };
     saveStore(store);
+    return { id: updated.id, name: updated.name, active: updated.active !== false, color: updated.color ?? DEFAULT_MECHANIC_COLOR, photoPath: updated.photoPath ?? null };
 };
 
 // --- Clients ---

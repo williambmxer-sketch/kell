@@ -4,6 +4,12 @@ import { fetchSettings, updateSettings } from '../services/supabase';
 type Theme = 'light' | 'dark';
 type SidebarMode = 'automatic' | 'fixed-open' | 'fixed-closed';
 
+interface ThemeProviderProps {
+    children: React.ReactNode;
+    initialTheme?: Theme;
+    initialSidebarMode?: SidebarMode;
+}
+
 interface ThemeContextType {
     theme: Theme;
     toggleTheme: () => void;
@@ -13,41 +19,38 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [theme, setTheme] = useState<Theme>(() => {
-        // Check localStorage first
-        const saved = localStorage.getItem('theme') as Theme;
-        if (saved) return saved;
-        // Check system preference
-        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            return 'dark';
-        }
-        return 'light';
-    });
+/** Provides database-backed theme and sidebar mode state without localStorage persistence. */
+export const ThemeProvider: React.FC<ThemeProviderProps> = ({
+    children,
+    initialTheme,
+    initialSidebarMode
+}) => {
+    const [theme, setTheme] = useState<Theme>(initialTheme ?? 'light');
+    const [sidebarMode, setSidebarModeState] = useState<SidebarMode>(initialSidebarMode ?? 'automatic');
 
-    const [sidebarMode, setSidebarMode] = useState<SidebarMode>(() => {
-        const saved = localStorage.getItem('sidebarMode') as SidebarMode;
-        if (saved) return saved;
-        return 'automatic'; // default
-    });
-
-    // Load settings from DB on mount
+    // Sync from DB on mount when initial values are not supplied by the parent
     useEffect(() => {
+        if (initialTheme !== undefined && initialSidebarMode !== undefined) return;
+
+        let isMounted = true;
         const loadSettings = async () => {
             try {
                 const settings = await fetchSettings();
-                if (settings) {
-                    if (settings.theme) setTheme(settings.theme);
-                    if (settings.sidebarMode) setSidebarMode(settings.sidebarMode);
-                }
+                if (!isMounted || !settings) return;
+                if (settings.theme) setTheme(settings.theme);
+                if (settings.sidebarMode) setSidebarModeState(settings.sidebarMode);
             } catch (error) {
                 console.error('Failed to load theme settings:', error);
             }
         };
         loadSettings();
-    }, []);
 
-    // Apply theme to DOM
+        return () => {
+            isMounted = false;
+        };
+    }, [initialTheme, initialSidebarMode]);
+
+    // Apply theme class to document root
     useEffect(() => {
         const root = window.document.documentElement;
         if (theme === 'dark') {
@@ -57,21 +60,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
     }, [theme]);
 
-    // Persist theme to DB
-    useEffect(() => {
-        localStorage.setItem('theme', theme);
-        // Persist to DB
-        updateSettings({ theme }).catch(err => console.error('Failed to save theme:', err));
-    }, [theme]);
-
-    useEffect(() => {
-        localStorage.setItem('sidebarMode', sidebarMode);
-        // Persist to DB
-        updateSettings({ sidebarMode }).catch(err => console.error('Failed to save sidebar mode:', err));
-    }, [sidebarMode]);
-
     const toggleTheme = () => {
-        setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+        const nextTheme: Theme = theme === 'light' ? 'dark' : 'light';
+        setTheme(nextTheme);
+        updateSettings({ theme: nextTheme }).catch(err =>
+            console.error('Failed to save theme:', err)
+        );
+    };
+
+    const setSidebarMode = (mode: SidebarMode) => {
+        setSidebarModeState(mode);
+        updateSettings({ sidebarMode: mode }).catch(err =>
+            console.error('Failed to save sidebar mode:', err)
+        );
     };
 
     return (

@@ -16,6 +16,7 @@ import { useOrders } from './hooks/useOrders';
 import { useClients } from './hooks/useClients';
 import { useInventory } from './hooks/useInventory';
 import { useFinance } from './hooks/useFinance';
+import { useMechanics } from './hooks/useMechanics';
 import { fetchSettings as fetchSettingsService, updateSettings as updateSettingsService, supabase, getSession } from './services/supabase';
 import { WorkshopSettings } from './types';
 
@@ -26,7 +27,7 @@ export const WorkshopContext = React.createContext<{
   inventory: ReturnType<typeof useInventory>['inventory'];
   gearboxes: ReturnType<typeof useInventory>['gearboxes'];
   services: ReturnType<typeof useInventory>['services'];
-  mechanics: ReturnType<typeof useFinance>['mechanics'];
+  mechanics: ReturnType<typeof useMechanics>['mechanics'];
   history: ReturnType<typeof useOrders>['history'];
   transactions: ReturnType<typeof useFinance>['transactions'];
   settings: WorkshopSettings | null;
@@ -64,9 +65,8 @@ export const WorkshopContext = React.createContext<{
   addNewOrder: ReturnType<typeof useOrders>['addNewOrder'];
   addTransaction: ReturnType<typeof useFinance>['addTransaction'];
   deleteTransaction: ReturnType<typeof useFinance>['deleteTransaction'];
-  addUser: ReturnType<typeof useFinance>['addUser'];
-  updateUser: ReturnType<typeof useFinance>['updateUser'];
-  deleteUser: ReturnType<typeof useFinance>['deleteUser'];
+  addMechanic: ReturnType<typeof useMechanics>['addMechanic'];
+  updateMechanic: ReturnType<typeof useMechanics>['updateMechanic'];
   addPaymentMethod: ReturnType<typeof useFinance>['addPaymentMethod'];
   deletePaymentMethod: ReturnType<typeof useFinance>['deletePaymentMethod'];
   togglePaymentMethod: ReturnType<typeof useFinance>['togglePaymentMethod'];
@@ -82,6 +82,7 @@ const App: React.FC = () => {
   const clientsHook = useClients();
   const inventoryHook = useInventory();
   const financeHook = useFinance();
+  const mechanicsHook = useMechanics();
 
   useBranding(settings);
 
@@ -116,7 +117,8 @@ const App: React.FC = () => {
           ordersHook.load(),
           clientsHook.load(),
           inventoryHook.load(),
-          financeHook.load()
+          financeHook.load(),
+          mechanicsHook.load()
         ]);
         setSettings(settingsData || null);
       } catch (error) {
@@ -137,7 +139,7 @@ const App: React.FC = () => {
     inventory: inventoryHook.inventory,
     gearboxes: inventoryHook.gearboxes,
     services: inventoryHook.services,
-    mechanics: financeHook.mechanics,
+    mechanics: mechanicsHook.mechanics,
     history: ordersHook.history,
     transactions: financeHook.transactions,
     settings,
@@ -176,9 +178,8 @@ const App: React.FC = () => {
     deleteOrder: ordersHook.deleteOrder,
     addTransaction: financeHook.addTransaction,
     deleteTransaction: financeHook.deleteTransaction,
-    addUser: financeHook.addUser,
-    updateUser: financeHook.updateUser,
-    deleteUser: financeHook.deleteUser,
+    addMechanic: mechanicsHook.addMechanic,
+    updateMechanic: mechanicsHook.updateMechanic,
     addPaymentMethod: financeHook.addPaymentMethod,
     deletePaymentMethod: financeHook.deletePaymentMethod,
     togglePaymentMethod: financeHook.togglePaymentMethod
@@ -186,7 +187,7 @@ const App: React.FC = () => {
     ordersHook.orders, ordersHook.history,
     clientsHook.clients, clientsHook.vehicles,
     inventoryHook.inventory, inventoryHook.services, inventoryHook.gearboxes, inventoryHook.brands,
-    financeHook.transactions, financeHook.paymentMethods, financeHook.mechanics,
+    financeHook.transactions, financeHook.paymentMethods, mechanicsHook.mechanics,
     settings
   ]);
 
@@ -209,7 +210,7 @@ const App: React.FC = () => {
     return (
       <div className="flex items-center justify-center h-screen bg-slate-50">
         <div className="text-slate-500 flex flex-col items-center gap-4">
-          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-8 h-8 border-4 border-slate-500 border-t-transparent rounded-full animate-spin"></div>
           <p>Carregando sistema...</p>
         </div>
       </div>
@@ -217,11 +218,11 @@ const App: React.FC = () => {
   }
 
   return (
-    <ThemeProvider>
+    <ThemeProvider initialTheme={settings?.theme} initialSidebarMode={settings?.sidebarMode}>
       <Toaster position="bottom-right" richColors closeButton />
       <WorkshopContext.Provider value={contextValue}>
         <Router>
-          <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden transition-colors duration-300">
+          <div className="flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
             <Sidebar />
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
               <Routes>

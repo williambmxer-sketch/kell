@@ -38,12 +38,19 @@ export function useClients() {
     };
 
     const updateClient = async (id: string, data: Partial<Client>) => {
+        const previous = clients.find(c => c.id === id);
         setClients(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
         try {
             await updateClientService(id, data);
+            return true;
         } catch (err) {
+            if (previous) setClients(prev => prev.map(c => c.id === id ? previous : c));
             console.error('Failed to update client', err);
-            toast.error('Erro ao atualizar cliente.');
+            const code = (err as { code?: string })?.code;
+            toast.error(data.active !== undefined && (code === 'PGRST204' || code === '42703')
+                ? 'Aplique a migração de clientes para habilitar a inativação.'
+                : 'Erro ao atualizar cliente.');
+            return false;
         }
     };
 
@@ -72,12 +79,16 @@ export function useClients() {
     };
 
     const updateVehicle = async (id: string, data: Partial<Vehicle>) => {
+        const previous = vehicles.find(v => v.id === id);
         setVehicles(prev => prev.map(v => v.id === id ? { ...v, ...data } : v));
         try {
             await updateVehicleService(id, data);
+            return true;
         } catch (err) {
+            if (previous) setVehicles(prev => prev.map(v => v.id === id ? previous : v));
             console.error('Failed to update vehicle', err);
             toast.error('Erro ao atualizar veículo.');
+            return false;
         }
     };
 

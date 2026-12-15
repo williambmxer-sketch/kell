@@ -18,4 +18,5 @@ export { fetchOrders, createOrder, updateOrder, deleteOrder, addOrderItem, updat
 export { fetchClients, createClient, updateClient, deleteClient, fetchVehicles, createVehicle, updateVehicle, deleteVehicle } from './_clients';
 export { fetchInventory, createInventoryItem, updateInventoryItem, deleteInventoryItem, fetchServices, createService, updateService, deleteService, fetchGearboxes, createGearbox, updateGearbox, deleteGearbox } from './_inventory';
 export { fetchTransactions, createTransaction, deleteTransaction, fetchBrands, createBrand, deleteBrand, fetchPaymentMethods, createPaymentMethod, togglePaymentMethod, deletePaymentMethod } from './_finance';
-export { fetchUsers, createUser, updateUser, deleteUser, fetchSettings, updateSettings, uploadLogo } from './_settings';
+export { fetchMechanics, createMechanic, updateMechanic, uploadMechanicPhoto, deleteMechanicPhoto, getMechanicPhotoUrl } from './_mechanics';
+export { fetchSettings, updateSettings, uploadLogo } from './_settings';

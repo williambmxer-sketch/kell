@@ -58,6 +58,9 @@ CREATE TABLE "configuracoes" (
 CREATE TABLE "usuarios" (
     "id" TEXT PRIMARY KEY,
     "user_id" UUID DEFAULT auth.uid(),
+    "ativo" BOOLEAN NOT NULL DEFAULT TRUE,
+    "cor_agenda" TEXT NOT NULL DEFAULT '#0F172A' CONSTRAINT usuarios_cor_agenda_hex CHECK ("cor_agenda" ~ '^#[0-9A-Fa-f]{6}$'),
+    "foto_path" TEXT,
     "nome" TEXT NOT NULL,
     "papel" TEXT NOT NULL -- 'ADMIN', 'MECHANIC', 'ADVISOR'
 );
@@ -110,6 +113,7 @@ CREATE TABLE "itens_estoque" (
 CREATE TABLE "clientes" (
     "id" TEXT PRIMARY KEY,
     "user_id" UUID DEFAULT auth.uid(),
+    "ativo" BOOLEAN NOT NULL DEFAULT TRUE,
     "nome" TEXT NOT NULL,
     "email" TEXT,
     "telefone" TEXT,
@@ -275,6 +279,19 @@ CREATE POLICY "Public Access" ON "suppliers" FOR ALL USING (true) WITH CHECK (tr
 -- ============================================================================
 INSERT INTO storage.buckets (id, name, public) VALUES ('documents', 'documents', true) ON CONFLICT (id) DO NOTHING;
 INSERT INTO storage.buckets (id, name, public) VALUES ('company-assets', 'company-assets', true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('mechanic-photos', 'mechanic-photos', false, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Mechanic photos read" ON storage.objects;
+CREATE POLICY "Mechanic photos read" ON storage.objects
+  FOR SELECT TO authenticated USING (bucket_id = 'mechanic-photos');
+DROP POLICY IF EXISTS "Mechanic photos upload" ON storage.objects;
+CREATE POLICY "Mechanic photos upload" ON storage.objects
+  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'mechanic-photos');
+DROP POLICY IF EXISTS "Mechanic photos delete" ON storage.objects;
+CREATE POLICY "Mechanic photos delete" ON storage.objects
+  FOR DELETE TO authenticated USING (bucket_id = 'mechanic-photos');
 
 DROP POLICY IF EXISTS "Acesso Total Storage" ON storage.objects;
 CREATE POLICY "Acesso Total Storage" ON storage.objects FOR ALL

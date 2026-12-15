@@ -26,6 +26,9 @@ Usuários do sistema (além da autenticação).
 | `user_id` | UUID | Vinculo com auth.uid() |
 | `nome` | TEXT | Nome completo |
 | `papel` | TEXT | Nível de acesso ('ADMIN', 'MECHANIC', 'ADVISOR') |
+| `ativo` | BOOLEAN | Disponibilidade do mecânico para novos agendamentos, padrão `true` |
+| `cor_agenda` | TEXT | Cor hexadecimal do avatar na Agenda, padrão `#0F172A` |
+| `foto_path` | TEXT | Caminho opcional da foto no bucket privado `mechanic-photos` |
 
 ## 3. marcas
 Marcas de veículos atendidas.
@@ -82,6 +85,7 @@ Cadastro de clientes.
 | `id` | TEXT | Chave primária |
 | `user_id` | UUID | ID do usuário (dono do registro) |
 | `nome` | TEXT | Nome do cliente |
+| `ativo` | BOOLEAN | Indica se o cliente está ativo, com padrão `true` |
 | `email` | TEXT | Email |
 | `telefone` | TEXT | Telefone/WhatsApp |
 | `cpf` | TEXT | CPF ou CNPJ |

@@ -21,6 +21,7 @@ export enum VehicleCategory {
 
 export interface Client {
   id: string;
+  active?: boolean;
   name: string;
   email: string;
   phone: string;
@@ -142,6 +143,14 @@ export interface User {
   id: string;
   name: string;
   role: 'ADMIN' | 'MECHANIC' | 'ADVISOR';
+}
+
+export interface Mechanic {
+  id: string;
+  name: string;
+  active: boolean;
+  color: string;
+  photoPath: string | null;
 }
 
 export interface Transaction {

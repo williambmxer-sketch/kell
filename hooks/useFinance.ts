@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Transaction, PaymentMethod, User } from '../types';
+import { Transaction, PaymentMethod } from '../types';
 import {
     fetchTransactions as fetchTransactionsService,
     createTransaction as createTransactionService,
@@ -8,27 +8,20 @@ import {
     fetchPaymentMethods as fetchPaymentMethodsService,
     createPaymentMethod as createPaymentMethodService,
     deletePaymentMethod as deletePaymentMethodService,
-    togglePaymentMethod as togglePaymentMethodService,
-    fetchUsers as fetchUsersService,
-    createUser as createUserService,
-    updateUser as updateUserService,
-    deleteUser as deleteUserService
+    togglePaymentMethod as togglePaymentMethodService
 } from '../services/supabase';
 
 export function useFinance() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-    const [mechanics, setMechanics] = useState<User[]>([]);
 
     const load = async () => {
-        const [transactionsData, paymentMethodsData, usersData] = await Promise.all([
+        const [transactionsData, paymentMethodsData] = await Promise.all([
             fetchTransactionsService(),
-            fetchPaymentMethodsService(),
-            fetchUsersService()
+            fetchPaymentMethodsService()
         ]);
         setTransactions(transactionsData);
         setPaymentMethods(paymentMethodsData);
-        setMechanics(usersData.filter(u => u.role === 'MECHANIC'));
     };
 
     // Transactions
@@ -77,34 +70,11 @@ export function useFinance() {
         await togglePaymentMethodService(id, active);
     };
 
-    // Mechanics (Users)
-    const addUser = async (user: Omit<User, 'id'>) => {
-        try {
-            const newUser = await createUserService(user);
-            setMechanics(prev => [...prev, newUser]);
-        } catch (err) {
-            console.error('Failed to add user', err);
-            toast.error('Erro ao adicionar usuário.');
-        }
-    };
-
-    const updateUser = async (id: string, user: Partial<User>) => {
-        setMechanics(prev => prev.map(u => u.id === id ? { ...u, ...user } : u));
-        await updateUserService(id, user);
-    };
-
-    const deleteUser = async (id: string) => {
-        setMechanics(prev => prev.filter(u => u.id !== id));
-        await deleteUserService(id);
-    };
-
     return {
         transactions, setTransactions,
         paymentMethods, setPaymentMethods,
-        mechanics, setMechanics,
         load,
         addTransaction, deleteTransaction,
-        addPaymentMethod, deletePaymentMethod, togglePaymentMethod,
-        addUser, updateUser, deleteUser
+        addPaymentMethod, deletePaymentMethod, togglePaymentMethod
     };
 }

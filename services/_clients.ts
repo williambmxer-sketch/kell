@@ -12,6 +12,7 @@ export const createClient = async (client: Omit<Client, 'id'>): Promise<Client> 
     const id = await getNextId('clientes');
     const { data, error } = await supabase.from('clientes').insert({
         id,
+        ...(client.active !== undefined ? { ativo: client.active } : {}),
         nome: client.name,
         email: client.email,
         telefone: client.phone,
@@ -30,18 +31,20 @@ export const createClient = async (client: Omit<Client, 'id'>): Promise<Client> 
 
 export const updateClient = async (id: string, updates: Partial<Client>) => {
     const dbUpdates: any = {};
-    if (updates.name) dbUpdates.nome = updates.name;
-    if (updates.email) dbUpdates.email = updates.email;
-    if (updates.phone) dbUpdates.telefone = updates.phone;
-    if (updates.cpf) dbUpdates.cpf = updates.cpf;
-    if (updates.address) dbUpdates.endereco = updates.address;
-    if (updates.addressNumber) dbUpdates.numero_endereco = updates.addressNumber;
-    if (updates.city) dbUpdates.cidade = updates.city;
-    if (updates.zipCode) dbUpdates.cep = updates.zipCode;
-    if (updates.neighborhood) dbUpdates.bairro = updates.neighborhood;
-    if (updates.state) dbUpdates.estado = updates.state;
+    if (updates.active !== undefined) dbUpdates.ativo = updates.active;
+    if (updates.name !== undefined) dbUpdates.nome = updates.name;
+    if (updates.email !== undefined) dbUpdates.email = updates.email;
+    if (updates.phone !== undefined) dbUpdates.telefone = updates.phone;
+    if (updates.cpf !== undefined) dbUpdates.cpf = updates.cpf;
+    if (updates.address !== undefined) dbUpdates.endereco = updates.address;
+    if (updates.addressNumber !== undefined) dbUpdates.numero_endereco = updates.addressNumber;
+    if (updates.city !== undefined) dbUpdates.cidade = updates.city;
+    if (updates.zipCode !== undefined) dbUpdates.cep = updates.zipCode;
+    if (updates.neighborhood !== undefined) dbUpdates.bairro = updates.neighborhood;
+    if (updates.state !== undefined) dbUpdates.estado = updates.state;
 
-    const { error } = await supabase.from('clientes').update(dbUpdates).eq('id', id);
+    const { error } = await supabase.from('clientes').update(dbUpdates).eq('id', id)
+        .select(updates.active !== undefined ? 'id, ativo' : 'id').single();
     if (error) throw error;
 };
 
@@ -79,9 +82,9 @@ export const updateVehicle = async (id: string, updates: Partial<Vehicle>) => {
     if (updates.model) db.modelo = updates.model;
     if (updates.brand) db.marca = updates.brand;
     if (updates.year) db.ano = updates.year;
-    if (updates.color) db.cor = updates.color;
+    if (updates.color !== undefined) db.cor = updates.color;
 
-    const { error } = await supabase.from('veiculos').update(db).eq('id', id);
+    const { error } = await supabase.from('veiculos').update(db).eq('id', id).select('id').single();
     if (error) throw error;
 };
 

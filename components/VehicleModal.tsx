@@ -9,29 +9,23 @@ interface VehicleModalProps {
   clientId: string;
   vehicle?: Vehicle | null;
   onClose: () => void;
-  onSave: (vehicle: Vehicle) => void;
+  onSave: (vehicle: Vehicle) => Promise<boolean>;
 }
 
 const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose, onSave }) => {
   const context = useContext(WorkshopContext);
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState<Vehicle>({
     id: vehicle?.id || `v-${Date.now()}`,
     clientId: clientId,
     brand: vehicle?.brand || '',
     model: vehicle?.model || '',
     plate: vehicle?.plate || '',
+    color: vehicle?.color || '',
     year: vehicle?.year || new Date().getFullYear()
   });
 
   const vehicleOrders = context?.orders.filter(o => o.vehicleId === vehicle?.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) || [];
-
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
 
   // Alert Modal State
   const [alertModal, setAlertModal] = useState<{
@@ -46,8 +40,19 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
     type: 'error'
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || isSaving) return;
+      if (alertModal.isOpen) setAlertModal(previous => ({ ...previous, isOpen: false }));
+      else onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose, isSaving, alertModal.isOpen]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
 
     // Validation & Duplication Check logic
     const cleanPlate = formData.plate.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
@@ -86,7 +91,12 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
     }
 
     // Save with standardized plate
-    onSave({ ...formData, plate: cleanPlate });
+    setIsSaving(true);
+    try {
+      await onSave({ ...formData, plate: cleanPlate });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const inputClasses = "w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm text-slate-900 placeholder:text-slate-400 font-medium uppercase";
@@ -95,7 +105,7 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
     <>
       <div
         className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
-        onClick={onClose}
+        onClick={() => { if (!isSaving) onClose(); }}
       >
         <div
           className="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200"
@@ -110,7 +120,7 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
                 Frota do Cliente
               </p>
             </div>
-            <button onClick={onClose} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
+            <button onClick={onClose} disabled={isSaving} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
           </header>
 
           <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
@@ -150,6 +160,13 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
                       <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                       <input type="number" required className={inputClasses} value={formData.year} onChange={e => setFormData({ ...formData, year: parseInt(e.target.value) })} placeholder="2024" />
                     </div>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Cor</label>
+                  <div className="relative">
+                    <Palette className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input className={inputClasses} value={formData.color} onChange={e => setFormData({ ...formData, color: e.target.value })} placeholder="Ex: Prata" />
                   </div>
                 </div>
               </form>
@@ -213,10 +230,11 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
             <button
               type="submit"
               form="vehicle-form"
+              disabled={isSaving}
               className="w-full md:w-auto px-8 py-3 bg-slate-900 text-white font-black text-[10px] uppercase tracking-widest rounded-xl shadow-xl hover:bg-black active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
               <Save className="w-3.5 h-3.5" />
-              Salvar Veículo
+              {isSaving ? 'Salvando...' : 'Salvar Veículo'}
             </button>
           </div>
         </div >

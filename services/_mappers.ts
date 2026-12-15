@@ -1,13 +1,8 @@
-import { Client, Vehicle, WorkshopOrder, InventoryItem, User, Transaction, Gearbox, Service, OSStatus, Priority, VehicleCategory, OrderHistory, WorkshopSettings, Brand, PaymentMethod, OrderDocument } from '../types';
-
-export const mapUserFromDB = (u: any): User => ({
-    id: u.id,
-    name: u.nome,
-    role: u.papel
-});
+import { Client, Vehicle, WorkshopOrder, InventoryItem, Transaction, Gearbox, Service, OSStatus, Priority, VehicleCategory, OrderHistory, WorkshopSettings, Brand, PaymentMethod, OrderDocument } from '../types';
 
 export const mapClientFromDB = (c: any): Client => ({
     id: c.id,
+    active: c.ativo !== false,
     name: c.nome,
     email: c.email,
     phone: c.telefone,
