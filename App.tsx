@@ -2,6 +2,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast, Toaster } from 'sonner';
 import { useBranding } from './hooks/useBranding';
+import { usePwaInstall } from './hooks/usePwaInstall';
+import PwaInstallButton from './components/PwaInstallButton';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
@@ -74,6 +76,7 @@ export const WorkshopContext = React.createContext<{
 } | null>(null);
 
 const App: React.FC = () => {
+  const { canInstall } = usePwaInstall();
   const [settings, setSettings] = useState<WorkshopSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -219,7 +222,10 @@ const App: React.FC = () => {
 
   return (
     <ThemeProvider initialTheme={settings?.theme} initialSidebarMode={settings?.sidebarMode}>
-      <Toaster position="bottom-right" richColors closeButton />
+      <Toaster position="bottom-right" richColors closeButton
+        offset={canInstall ? { bottom: 76 } : undefined}
+        mobileOffset={canInstall ? { bottom: 76 } : undefined} />
+      <PwaInstallButton />
       <WorkshopContext.Provider value={contextValue}>
         <Router>
           <div className="flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
