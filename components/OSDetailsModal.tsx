@@ -11,6 +11,8 @@ import { uploadDocument, deleteDocument } from '../services/supabase'; // We nee
 // Ideally should be in context, but for speed I will use direct import or ask user to add to context.
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
+import OrderHistoryTimeline from './OrderHistoryTimeline';
+import { groupOrderHistory } from '../utils/orderHistoryPresentation';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
@@ -263,31 +265,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const order = orders.find(o => o.id === initialOrder.id) || initialOrder;
   const vehicle = vehicles.find(v => v.id === order.vehicleId);
   const client = vehicle ? clients.find(c => c.id === vehicle.clientId) : null;
-  // Group consecutive identical history logs (e.g. repeated prints)
-  const orderHistory = useMemo(() => {
-    const sorted = history
-      .filter(h => h.orderId === order.id)
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-    const grouped: (typeof sorted[0] & { count: number })[] = [];
-
-    sorted.forEach(log => {
-      const last = grouped[grouped.length - 1];
-      // Check if identical to the previous one (which is actually the newer one due to sort order, but consistent in list)
-      // We group if Action + Content is same.
-      // We also verify if it's the "same day" to avoid grouping things days apart? 
-      // User asked to "clean up", usually repeated prints happen in session.
-      // Let's strict equality on content.
-
-      if (last && last.action === log.action && last.diff === log.diff) {
-        last.count = (last.count || 1) + 1;
-      } else {
-        grouped.push({ ...log, count: 1 });
-      }
-    });
-
-    return grouped;
-  }, [history, order.id]);
+  const orderHistory = useMemo(() => groupOrderHistory(history, order.id), [history, order.id]);
 
   // Find linked gearbox/engine to get assembly time (match by vehicle brand)
   const gearbox = vehicle ? gearboxes.find(e => e.brand.toLowerCase() === vehicle.brand.toLowerCase()) : null;
@@ -1805,103 +1783,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   </div>
                 )}
 
-                {activeTab === 'history' && (
-                  <div className="space-y-3 animate-in fade-in duration-300">
-                    {orderHistory.length > 0 ? orderHistory.map(log => {
-                      // Formatting Logic
-                      let label = log.action;
-                      let accentColor = '#6366f1'; // indigo fallback
-                      const cardBg = 'bg-white dark:bg-dark-card';
-                      const cardBorder = 'border-slate-200 dark:border-dark-border';
-                      let labelColor = 'text-slate-600 dark:text-dark-secondary';
+                {activeTab === 'history' && <OrderHistoryTimeline entries={orderHistory} />}
 
-                      if (log.action === 'IMPRESSÃO') {
-                        label = 'Impressão do Orçamento'; accentColor = '#64748b';
-                        labelColor = 'text-slate-600 dark:text-dark-secondary';
-                      } else if (log.action === 'WHATSAPP') {
-                        label = 'Envio via WhatsApp'; accentColor = '#25D366';
-                        labelColor = 'text-emerald-700 dark:text-[#25D366]';
-                      } else if (log.action === 'ESTORNO') {
-                        label = 'Estorno de Etapa'; accentColor = '#f59e0b';
-                        labelColor = 'text-amber-700 dark:text-amber-300';
-                      } else if (log.action === 'Mudança de Status') {
-                        label = 'Avanço de Etapa'; accentColor = '#737373';
-                        labelColor = 'text-slate-700 dark:text-dark-secondary';
-                      } else if (log.action === 'Alteração de dados') {
-                        label = 'Atualização de Dados'; accentColor = '#94a3b8';
-                        labelColor = 'text-slate-500 dark:text-dark-secondary';
-                      } else if (log.action === 'Agendamento de Montagem') {
-                        label = 'Agendamento Confirmado'; accentColor = '#8b5cf6';
-                        labelColor = 'text-violet-700 dark:text-violet-400';
-                      } else if (log.action === 'Criação') {
-                        label = 'Abertura da OS'; accentColor = '#16a34a';
-                        labelColor = 'text-emerald-700 dark:text-emerald-300';
-                      }
-
-                      // Translate Diff Content
-                      let diffText = log.diff || '';
-                      diffText = diffText
-                        .replace(/estimatedDuration/g, 'Tempo Estimado')
-                        .replace(/mechanicId/g, 'Mecânico Responsável')
-                        .replace(/scheduledDate/g, 'Data Agendada')
-                        .replace(/scheduledTime/g, 'Horário Agendado')
-                        .replace(/diagnosis/g, 'Diagnóstico')
-                        .replace(/discountType/g, 'Tipo de Desconto')
-                        .replace(/discount/g, 'Desconto')
-                        .replace(/notes/g, 'Observações')
-                        .replace(/priority/g, 'Prioridade')
-                        .replace(/status/g, 'Status')
-                        .replace(/gearboxId/g, 'Câmbio')
-                        .replace(/vehicleId/g, 'Veículo')
-                        .replace(/clientId/g, 'Cliente')
-                        .replace(/BUDGET/g, 'Orçamento')
-                        .replace(/APPROVAL/g, 'Aguardando Aprovação')
-                        .replace(/SCHEDULED/g, 'Agendado Montagem')
-                        .replace(/EXECUTION/g, 'Em Execução')
-                        .replace(/FINISHED/g, 'Finalizado')
-                        .replace(/RECEPTION/g, 'Recepção')
-                        .replace(/URGENT/g, 'Urgente')
-                        .replace(/HIGH/g, 'Alta')
-                        .replace(/NORMAL/g, 'Normal')
-                        .replace(/LOW/g, 'Baixa')
-                        .replace(/null/g, '(vazio)')
-                        .replace(/undefined/g, '(não definido)')
-                        .replace(/->/g, ' → ')
-                        .replace(/Alterou /g, 'Alterou ')
-                        .replace(/Alterado para /g, 'Alterado para ');
-
-                      return (
-                        <div key={log.id} className={`p-4 ${cardBg} ${cardBorder} border rounded-2xl relative overflow-hidden shadow-sm transition-all hover:shadow-md`}>
-                          {/* Accent bar */}
-                          <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl" style={{ backgroundColor: accentColor }}></div>
-                          <div className="flex justify-between items-center mb-2">
-                            <span className={`text-[10px] font-black uppercase tracking-widest ${labelColor}`}>
-                              {label}
-                              {log.count > 1 && (
-                                <span className="ml-2 bg-slate-100 dark:bg-dark-elevated text-slate-600 dark:text-dark-secondary text-[8px] px-1.5 py-0.5 rounded-full border border-slate-200 dark:border-dark-border-strong">
-                                  {log.count}x
-                                </span>
-                              )}
-                            </span>
-                            <span className="text-[9px] font-bold text-slate-500 dark:text-dark-secondary font-mono tracking-tight">
-                              {new Date(log.timestamp).toLocaleDateString()} • {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                          {diffText && (
-                            <p className="text-[10px] text-slate-700 dark:text-dark-secondary font-medium leading-relaxed whitespace-pre-wrap pl-2 border-l-2 border-slate-300 dark:border-dark-border-strong">
-                              {diffText}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    }) : (
-                      <div className="text-center py-12 flex flex-col items-center gap-2">
-                        <History className="w-8 h-8 text-slate-300 dark:text-dark-muted" />
-                        <p className="text-[10px] font-black text-slate-300 dark:text-dark-muted uppercase">Sem histórico registrado.</p>
-                      </div>
-                    )}
-                  </div>
-                )}
               </>
             )}
           </main >
