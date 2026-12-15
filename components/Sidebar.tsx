@@ -12,6 +12,7 @@ import {
 import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
+import PwaInstallButton from './PwaInstallButton';
 
 const Sidebar: React.FC = () => {
   const context = React.useContext(WorkshopContext);
@@ -103,6 +104,8 @@ const Sidebar: React.FC = () => {
 
       {/* ── FOOTER ─────────────────────────────── */}
       <div className="mt-auto p-5 py-6 border-t border-slate-100 dark:border-dark-border space-y-1">
+
+        <PwaInstallButton collapsed={isCollapsed} />
 
         <button
           type="button"
