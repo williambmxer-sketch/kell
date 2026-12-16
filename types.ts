@@ -178,6 +178,7 @@ export interface WorkshopSettings {
   cidade?: string;
   estado?: string;
   logo_url?: string;
+  logo_load_failed?: boolean;
   horario_funcionamento?: Record<string, { ativo: boolean; inicio: string; fim: string }>;
   whatsappMessageTemplate?: string;
   authTermTemplate?: string;

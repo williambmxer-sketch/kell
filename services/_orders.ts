@@ -1,10 +1,78 @@
+import { tenantFrom } from './_tenant';
 import { WorkshopOrder, OrderItem, OrderHistory, OrderDocument } from '../types';
 import { supabase, getNextId, mathRandomString } from './_client';
 import { mapOrderFromDB, mapHistoryFromDB } from './_mappers';
+import { getOrderCompletionDates } from '../utils/vehicleVisitDates';
+import { storageReference, tenantObjectPath } from './_storage';
+
+export type VehicleVisit = Pick<WorkshopOrder, 'id' | 'status' | 'km' | 'reportedFault' | 'diagnosis' | 'createdAt'> & {
+    items: Array<Pick<OrderItem, 'type' | 'description'>>;
+};
+
+export const fetchOrderCompletionDates = async (orderIds: string[]): Promise<Map<string, string>> => {
+    const ids = [...new Set(orderIds)];
+    const dates = new Map<string, string>();
+    const pageSize = 100;
+    for (let start = 0; start < ids.length; start += pageSize) {
+        const batch = ids.slice(start, start + pageSize);
+        const events: Array<Pick<OrderHistory, 'orderId' | 'action' | 'diff' | 'timestamp'>> = [];
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await tenantFrom('historico_ordem')
+                .select('id_ordem, acao, diff, data_hora')
+                .in('id_ordem', batch)
+                .ilike('acao', 'mudan%')
+                .order('data_hora', { ascending: false })
+                .order('id', { ascending: false })
+                .range(offset, offset + pageSize - 1);
+            if (error) throw error;
+            for (const row of data || []) {
+                events.push({ orderId: row.id_ordem, action: row.acao, diff: row.diff, timestamp: row.data_hora });
+            }
+            if (!data || data.length < pageSize) break;
+        }
+        for (const [id, timestamp] of getOrderCompletionDates(events)) dates.set(id, timestamp);
+    }
+    return dates;
+};
+
+export const fetchVehicleVisits = async (vehicleId: string, currentOrderId: string, currentCreatedAt: string): Promise<VehicleVisit[]> => {
+    if (!vehicleId || !currentCreatedAt || !Number.isFinite(Date.parse(currentCreatedAt))) {
+        throw new Error('Data ou veículo da OS indisponível.');
+    }
+
+    const visits: VehicleVisit[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await tenantFrom('ordens_servico')
+            .select('id, status, quilometragem, defeito_relatado, diagnostico, criado_em, itens_ordem (tipo, descricao)')
+            .eq('id_veiculo', vehicleId)
+            .neq('id', currentOrderId)
+            .lt('criado_em', currentCreatedAt)
+            .order('criado_em', { ascending: false })
+            .order('id', { ascending: false })
+            .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        for (const row of data || []) {
+            visits.push({
+                id: row.id,
+                status: row.status,
+                km: row.quilometragem,
+                reportedFault: row.defeito_relatado || '',
+                diagnosis: row.diagnostico || undefined,
+                createdAt: row.criado_em,
+                items: (row.itens_ordem || []).map((item: { tipo: OrderItem['type']; descricao: string }) => ({
+                    type: item.tipo,
+                    description: item.descricao
+                }))
+            });
+        }
+        if (!data || data.length < pageSize) break;
+    }
+    return visits;
+};
 
 export const fetchOrders = async (): Promise<WorkshopOrder[]> => {
-    const { data: fullOrders, error: fullError } = await supabase
-        .from('ordens_servico')
+    const { data: fullOrders, error: fullError } = await tenantFrom('ordens_servico')
         .select(`
             *,
             itens_ordem (*),
@@ -18,7 +86,7 @@ export const fetchOrders = async (): Promise<WorkshopOrder[]> => {
 
 export const createOrder = async (order: WorkshopOrder): Promise<WorkshopOrder> => {
     const newId = await getNextId('ordens_servico');
-    const { data: newOrder, error } = await supabase.from('ordens_servico').insert({
+    const { data: newOrder, error } = await tenantFrom('ordens_servico').insert({
         id: newId,
         id_veiculo: order.vehicleId,
         status: order.status,
@@ -58,15 +126,15 @@ export const updateOrder = async (orderId: string, updates: Partial<WorkshopOrde
 
     db.atualizado_em = new Date().toISOString();
 
-    const { error } = await supabase.from('ordens_servico').update(db).eq('id', orderId);
+    const { error } = await tenantFrom('ordens_servico').update(db).eq('id', orderId);
     if (error) throw error;
 
     if (updates.checklist) {
-        const { error: deleteError } = await supabase.from('itens_checklist').delete().eq('id_ordem', orderId);
+        const { error: deleteError } = await tenantFrom('itens_checklist').delete().eq('id_ordem', orderId);
         if (deleteError) throw deleteError;
 
         if (updates.checklist.length > 0) {
-            const { error: insertError } = await supabase.from('itens_checklist').insert(
+            const { error: insertError } = await tenantFrom('itens_checklist').insert(
                 updates.checklist.map(item => {
                     const dbItem: any = {
                         id_ordem: orderId,
@@ -85,17 +153,17 @@ export const updateOrder = async (orderId: string, updates: Partial<WorkshopOrde
 };
 
 export const deleteOrder = async (id: string) => {
-    await supabase.from('itens_ordem').delete().eq('id_ordem', id);
-    await supabase.from('itens_checklist').delete().eq('id_ordem', id);
-    await supabase.from('historico_ordem').delete().eq('id_ordem', id);
-    await supabase.from('order_documents').delete().eq('order_id', id);
-    const { error } = await supabase.from('ordens_servico').delete().eq('id', id);
+    await tenantFrom('itens_ordem').delete().eq('id_ordem', id);
+    await tenantFrom('itens_checklist').delete().eq('id_ordem', id);
+    await tenantFrom('historico_ordem').delete().eq('id_ordem', id);
+    await tenantFrom('order_documents').delete().eq('order_id', id);
+    const { error } = await tenantFrom('ordens_servico').delete().eq('id', id);
     if (error) throw error;
 };
 
 export const addOrderItem = async (orderId: string, item: OrderItem): Promise<OrderItem> => {
     const newId = await getNextId('itens_ordem');
-    const { data, error } = await supabase.from('itens_ordem').insert({
+    const { data, error } = await tenantFrom('itens_ordem').insert({
         id: newId,
         id_ordem: orderId,
         tipo: item.type,
@@ -120,7 +188,7 @@ export const addOrderItem = async (orderId: string, item: OrderItem): Promise<Or
 };
 
 export const updateOrderItem = async (itemId: string, updates: { quantity: number; price?: number }) => {
-    const { error } = await supabase.from('itens_ordem').update({
+    const { error } = await tenantFrom('itens_ordem').update({
         quantidade: updates.quantity,
         ...(updates.price && { preco: updates.price })
     }).eq('id', itemId);
@@ -128,18 +196,18 @@ export const updateOrderItem = async (itemId: string, updates: { quantity: numbe
 };
 
 export const deleteOrderItem = async (itemId: string) => {
-    const { error } = await supabase.from('itens_ordem').delete().eq('id', itemId);
+    const { error } = await tenantFrom('itens_ordem').delete().eq('id', itemId);
     if (error) throw error;
 };
 
 export const fetchHistory = async (): Promise<OrderHistory[]> => {
-    const { data, error } = await supabase.from('historico_ordem').select('*').order('data_hora', { ascending: false });
+    const { data, error } = await tenantFrom('historico_ordem').select('*').order('data_hora', { ascending: false });
     if (error) throw error;
     return data.map(mapHistoryFromDB);
 };
 
 export const addHistory = async (log: OrderHistory) => {
-    const { error } = await supabase.from('historico_ordem').insert({
+    const { error } = await tenantFrom('historico_ordem').insert({
         id: log.id,
         id_ordem: log.orderId,
         acao: log.action,
@@ -152,9 +220,9 @@ export const addHistory = async (log: OrderHistory) => {
 
 export const uploadDocument = async (orderId: string, file: File, customName?: string): Promise<{ data: OrderDocument | null; error?: string }> => {
     const fileExt = file.name.split('.').pop();
-    const fileName = `${orderId}/${Date.now()}-${mathRandomString()}.${fileExt}`;
+    const fileName = tenantObjectPath(`orders/${orderId}/${crypto.randomUUID()}.${fileExt}`);
 
-    const { data: storageData, error: storageError } = await supabase.storage
+    const { error: storageError } = await supabase.storage
         .from('documents')
         .upload(fileName, file);
 
@@ -163,19 +231,20 @@ export const uploadDocument = async (orderId: string, file: File, customName?: s
         return { data: null, error: `Storage Error: ${storageError.message}` };
     }
 
-    const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(fileName);
+    const reference = storageReference('documents', fileName);
     const newId = `doc-${Date.now()}-${mathRandomString()}`;
 
-    const { data: docData, error: docError } = await supabase.from('order_documents').insert({
+    const { data: docData, error: docError } = await tenantFrom('order_documents').insert({
         id: newId,
         order_id: orderId,
         name: customName || file.name,
-        url: publicUrl,
+        url: reference,
         type: fileExt?.toUpperCase() || 'FILE'
     }).select().single();
 
     if (docError) {
         console.error('Error inserting document metadata:', docError);
+        await supabase.storage.from('documents').remove([fileName]);
         return { data: null, error: `Database Error: ${docError.message}` };
     }
 
@@ -191,7 +260,7 @@ export const uploadDocument = async (orderId: string, file: File, customName?: s
     };
 };
 
-export const deleteDocument = async (id: string, pathUrl: string) => {
-    const { error: dbError } = await supabase.from('order_documents').delete().eq('id', id);
+export const deleteDocument = async (id: string) => {
+    const { error: dbError } = await tenantFrom('order_documents').delete().eq('id', id);
     if (dbError) throw dbError;
 };

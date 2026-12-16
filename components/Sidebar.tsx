@@ -7,15 +7,18 @@ import {
   ChevronRight,
   PanelLeftOpen,
   PanelLeftClose,
+  Building2,
 } from 'lucide-react';
 
 import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
+import { useTenantSelection } from './TenantGate';
 
 const Sidebar: React.FC = () => {
   const context = React.useContext(WorkshopContext);
   const { theme, sidebarMode, setSidebarMode } = useTheme();
+  const tenantSelection = useTenantSelection();
 
   const settings = context?.settings;
 
@@ -103,6 +106,20 @@ const Sidebar: React.FC = () => {
 
       {/* ── FOOTER ─────────────────────────────── */}
       <div className="mt-auto p-5 py-6 border-t border-slate-100 dark:border-dark-border space-y-1">
+        {tenantSelection && tenantSelection.tenants.length > 1 && (
+          <label className="relative flex items-center gap-2 pl-2 py-2 text-slate-500 dark:text-dark-secondary"
+            title="Trocar de oficina">
+            <Building2 className="w-5 h-5 shrink-0" />
+            <span className={`text-sm font-semibold truncate ${textVisibility}`}>
+              {tenantSelection.tenants.find(t => t.id === tenantSelection.selectedId)?.name}
+            </span>
+            <select aria-label="Trocar de oficina" value={tenantSelection.selectedId}
+              onChange={e => tenantSelection.switchTenant(e.target.value)}
+              className="absolute inset-0 w-full opacity-0 cursor-pointer">
+              {tenantSelection.tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+        )}
 
         <button
           type="button"

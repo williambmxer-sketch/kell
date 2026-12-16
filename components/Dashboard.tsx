@@ -2,7 +2,7 @@ import React, { useContext, useState } from 'react';
 import { WorkshopContext } from '../App';
 import { OSStatus, WorkshopOrder, Priority } from '../types';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
-import { Plus, Search, MoreHorizontal, Clock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Sparkles, Briefcase, Sun, Moon } from 'lucide-react';
+import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Sparkles, Briefcase, Sun, Moon } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import OSDetailsModal from './OSDetailsModal';
 import NewOSModal from './NewOSModal';
@@ -270,17 +270,18 @@ const Dashboard: React.FC = () => {
                           <span className="text-xs truncate font-medium">{client?.name}</span>
                         </div>
 
-                        {order.scheduledDate && (
-                          <div className="mt-3 p-2 bg-slate-100 dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-lg flex items-center justify-between transition-colors">
-                            <span className="text-[9px] font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300">
-                              {order.status === 'FINISHED' ? 'Finalizado' :
-                                (order.status === 'BUDGET') ? 'Aprovar Orçamento' :
-                                  (order.status === 'SCHEDULED') ? 'Agendado: Montagem' :
-                                    (order.status === 'EXECUTION') ? 'Agendado: Execução' : 'Agendamento'}
-                            </span>
-                            <span className="text-[9px] font-bold text-slate-800 dark:text-dark-text font-mono">
-                              {formatScheduledDate(order.scheduledDate)} {formatScheduledTime(order.scheduledDate)}
-                            </span>
+                          {order.scheduledDate && (
+                            <div className="mt-3 flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/60 px-2 py-1.5 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/5 dark:text-emerald-300">
+                              <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="text-[10px] font-medium leading-4">
+                                {order.status === OSStatus.FINISHED ? 'Finalizado' :
+                                  order.status === OSStatus.SCHEDULED ? 'Montagem' :
+                                    order.status === OSStatus.EXECUTION ? 'Execução' :
+                                      order.status === OSStatus.BUDGET ? 'Orçamento' : 'Previsão'}
+                              </span>
+                              <time dateTime={order.scheduledDate} className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">
+                                {formatScheduledDate(order.scheduledDate)} <span aria-hidden="true">·</span> {formatScheduledTime(order.scheduledDate)}
+                              </time>
                           </div>
                         )}
 

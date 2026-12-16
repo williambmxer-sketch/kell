@@ -20,6 +20,12 @@ test('mecânicos mantêm status e não alteram outros papéis', async () => {
     const reply = (body, status = 200) => new Response(JSON.stringify(body), {
       status, headers: { 'Content-Type': 'application/json' }
     });
+    if (url.pathname === '/rest/v1/rpc/allocate_tenant_record_id') {
+      assert.deepEqual(JSON.parse(options.body), {
+        p_tenant_id: '10000000-0000-4000-8000-000000000001', p_table: 'usuarios'
+      });
+      return reply('03');
+    }
     const storage = '/storage/v1/object/';
     if (url.pathname.startsWith(storage + 'sign/mechanic-photos/')) {
       const path = url.pathname.slice((storage + 'sign/mechanic-photos/').length);
@@ -37,6 +43,7 @@ test('mecânicos mantêm status e não alteram outros papéis', async () => {
       return reply([]);
     }
     assert.equal(url.pathname, '/rest/v1/usuarios');
+    if (method !== 'POST') assert.equal(url.searchParams.get('tenant_id'), 'eq.10000000-0000-4000-8000-000000000001');
     if (method === 'GET') {
       const role = url.searchParams.get('papel')?.replace(/^eq\./, '');
       const result = role ? rows.filter(row => row.papel === role) : rows;
@@ -44,6 +51,7 @@ test('mecânicos mantêm status e não alteram outros papéis', async () => {
     }
     if (method === 'POST') {
       const row = { ...JSON.parse(options.body), ativo: true };
+      assert.equal(row.tenant_id, '10000000-0000-4000-8000-000000000001');
       rows.push(row);
       return reply(row, 201);
     }
@@ -62,10 +70,12 @@ test('mecânicos mantêm status e não alteram outros papéis', async () => {
       configFile: false,
       envFile: false,
       optimizeDeps: { noDiscovery: true, include: [] },
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'custom'
     });
     const service = await server.ssrLoadModule('/services/_mechanics.ts');
+    const tenant = await server.ssrLoadModule('/services/_tenantContext.ts');
+    tenant.setActiveTenant('10000000-0000-4000-8000-000000000001');
     assert.deepEqual(await service.fetchMechanics(), [{ id: '01', name: 'Ana', active: true, color: '#0F172A', photoPath: null }]);
     assert.equal((await service.updateMechanic('01', { active: false })).active, false);
     assert.equal((await service.fetchMechanics())[0].active, false);

@@ -4,6 +4,9 @@ import { WorkshopSettings } from '../types';
 export const useBranding = (settings: WorkshopSettings | null) => {
     useEffect(() => {
         if (!settings) return;
+        const originalTitle = document.title;
+        const originalIcon = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+        const originalHref = originalIcon?.getAttribute('href');
 
         // Update Title
         if (settings.nome_oficina) {
@@ -25,5 +28,10 @@ export const useBranding = (settings: WorkshopSettings | null) => {
                 link.href = settings.logo_url;
             }
         }
+        return () => {
+            document.title = originalTitle;
+            if (originalIcon && originalHref) originalIcon.setAttribute('href', originalHref);
+            else document.querySelector<HTMLLinkElement>("link[rel~='icon']")?.remove();
+        };
     }, [settings]);
 };

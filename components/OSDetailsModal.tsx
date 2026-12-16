@@ -4,20 +4,30 @@ import { toast } from 'sonner';
 import ReactDOM from 'react-dom';
 import { WorkshopContext } from '../App';
 import { WorkshopOrder, OSStatus, Priority, VehicleCategory, ChecklistItem, OrderItem, OrderDocument } from '../types';
-import { X, ArrowRight, Activity, Wrench, Package, History, Briefcase, UserCheck, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ListChecks, Plus, Trash2, Clock, AlertCircle, ShoppingCart, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature } from 'lucide-react';
+import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ListChecks, Plus, Trash2, Clock, AlertCircle, ShoppingCart, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature } from 'lucide-react';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
-import { uploadDocument, deleteDocument } from '../services/supabase'; // We need to import these locally if not in context, or add to context. 
-// Ideally should be in context, but for speed I will use direct import or ask user to add to context.
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
+import { resolveStorageUrl } from '../services/supabase';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
 import OrderHistoryTimeline from './OrderHistoryTimeline';
+import VehicleOrderHistory from './VehicleOrderHistory';
 import { groupOrderHistory } from '../utils/orderHistoryPresentation';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
   onClose: () => void;
 }
+
+const ORDER_TABS = [
+  { id: 'details', label: 'Diagnóstico', icon: Activity },
+  { id: 'items', label: 'Orçamento', icon: Package },
+  { id: 'documents', label: 'Documentos', icon: FileText },
+  { id: 'history', label: 'Histórico', icon: History },
+  { id: 'vehicle', label: 'Hist. veículo', icon: CarFront }
+] as const;
+
+type OrderTab = typeof ORDER_TABS[number]['id'];
 
 const PrintStyles = () => (
   <style>{`
@@ -60,13 +70,18 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const { orders, vehicles, clients, mechanics, settings, inventory, services, brands, gearboxes, updateOrder, addHistoryLog, updateOrderStatus, history, deleteOrder, paymentMethods, transactions, addTransaction, deleteTransaction } = useContext(WorkshopContext) || {
     orders: [], vehicles: [], clients: [], mechanics: [], settings: null, inventory: [], services: [], brands: [], gearboxes: [], updateOrder: async () => { }, addHistoryLog: async () => { }, updateOrderStatus: async () => { }, history: [], deleteOrder: async () => { }, paymentMethods: [], transactions: [], addTransaction: async () => { }, deleteTransaction: async () => { }
   };
-  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'documents' | 'history'>('details');
+  const [activeTab, setActiveTab] = useState<OrderTab>('details');
   const [localDiagnosis, setLocalDiagnosis] = useState(initialOrder.diagnosis || '');
   const [discount, setDiscount] = useState<number>(initialOrder.discount || 0);
   const [discountType, setDiscountType] = useState<'value' | 'percent'>(initialOrder.discountType || 'value');
   const [localNotes, setLocalNotes] = useState(initialOrder.notes || '');
   const [hasChanges, setHasChanges] = useState(false);
   const [showScheduling, setShowScheduling] = useState(false);
+  const contentRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab, showScheduling]);
   const [tempMechanicId, setTempMechanicId] = useState(initialOrder.mechanicId || '');
   const [tempDate, setTempDate] = useState(() => {
     const d = new Date();
@@ -81,6 +96,20 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   });
   const [tempTime, setTempTime] = useState('');
   const [previewDoc, setPreviewDoc] = useState<OrderDocument | null>(null);
+  const openDocument = async (doc: OrderDocument, preview: boolean) => {
+    const tab = preview ? null : window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const url = await resolveStorageUrl(doc.url);
+      if (preview) setPreviewDoc({ ...doc, url });
+      else if (tab) tab.location.href = url;
+      else toast.error('Permita a abertura de novas abas no navegador.');
+    } catch (error) {
+      tab?.close();
+      console.error(error);
+      toast.error('Não foi possível abrir o documento.');
+    }
+  };
   const [newChecklistItem, setNewChecklistItem] = useState('');
 
 
@@ -194,7 +223,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
         .replace(/{VALOR}/g, `R$ ${totalValue.toLocaleString()}`);
 
       if (newDoc?.url) {
-        message += `\n\n📄 *Link do Orçamento:* ${newDoc.url}`;
+        const shareUrl = await resolveStorageUrl(newDoc.url, 604800);
+        message += `\n\n📄 *Link do Orçamento:* ${shareUrl}`;
       } else {
         throw new Error("Erro ao obter link do documento.");
       }
@@ -219,7 +249,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     if (!docToDelete) return;
 
     try {
-      await deleteDocService(docToDelete.id, docToDelete.url);
+      await deleteDocService(docToDelete.id);
 
       const newDocs = documents.filter(d => d.id !== docToDelete.id);
       setDocuments(newDocs);
@@ -1218,11 +1248,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
-        <div className="bg-white dark:bg-dark-card w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
-          <header className="px-6 py-5 border-b border-slate-100 dark:border-dark-border flex justify-between items-center bg-white dark:bg-dark-card shrink-0 transition-colors">
-            <div className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-2 py-0.5 rounded border border-indigo-100 dark:border-indigo-900/30 uppercase tracking-widest shadow-sm">OS: #{order.id}</span>
+        <div className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
+          <header className="px-6 py-5 border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors">
+            <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${PRIORITY_CONFIG[order.priority].bg} ${PRIORITY_CONFIG[order.priority].color} ${PRIORITY_CONFIG[order.priority].border}`}>OS: #{order.id}</span>
                 <span className={`text-[9px] font-black px-2 py-0.5 rounded border uppercase tracking-widest shadow-sm ${STATUS_CONFIG[order.status].color}`}>{STATUS_CONFIG[order.status].label}</span>
                 {order.category === 'RESTORATION' && (
                   <span className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-widest shadow-sm flex items-center gap-1">
@@ -1231,22 +1261,36 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   </span>
                 )}
               </div>
-              <h2 className="text-xl font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">{vehicle?.brand} {vehicle?.model} <span className="text-slate-300 dark:text-dark-muted font-mono text-sm ml-1">[{vehicle?.plate}]</span></h2>
-              <p className="text-[10px] text-slate-400 dark:text-dark-muted font-bold uppercase tracking-widest">{client?.name} • {client?.phone}</p>
+              <h2 className="text-xl font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">{vehicle?.brand} {vehicle?.model} <span className="text-slate-500 dark:text-dark-muted font-mono text-sm ml-1">[{vehicle?.plate}]</span></h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-dark-secondary">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-dark-text">
+                  <UserRound className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-dark-muted" aria-hidden="true" />
+                  {client?.name || 'Cliente não informado'}
+                </span>
+                {client?.phone && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-dark-muted" aria-hidden="true" />
+                    {client.phone}
+                  </span>
+                )}
+              </div>
             </div>
-            <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-xl transition-colors text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary"><X className="w-5 h-5" /></button>
+            <button onClick={onClose} aria-label="Fechar modal" className="shrink-0 p-2 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-xl transition-colors text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary"><X className="w-5 h-5" /></button>
           </header>
 
           {!showScheduling && (
-            <nav className="flex border-b border-slate-100 dark:border-dark-border px-6 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
-              <button onClick={() => setActiveTab('details')} className={`px-5 py-4 text-[10px] font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2 ${activeTab === 'details' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-dark-card' : 'border-transparent text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary'}`}><Activity className="w-3.5 h-3.5" /> DIAGNÓSTICO</button>
-              <button onClick={() => setActiveTab('items')} className={`px-5 py-4 text-[10px] font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2 ${activeTab === 'items' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-dark-card' : 'border-transparent text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary'}`}><Package className="w-3.5 h-3.5" /> ORÇAMENTO</button>
-              <button onClick={() => setActiveTab('documents')} className={`px-5 py-4 text-[10px] font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2 ${activeTab === 'documents' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-dark-card' : 'border-transparent text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary'}`}><FileText className="w-3.5 h-3.5" /> DOCUMENTOS</button>
-              <button onClick={() => setActiveTab('history')} className={`px-5 py-4 text-[10px] font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2 ${activeTab === 'history' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-dark-card' : 'border-transparent text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary'}`}><History className="w-3.5 h-3.5" /> HISTÓRICO</button>
+            <nav aria-label="Seções da ordem" className="flex overflow-x-auto border-b border-slate-100 dark:border-dark-border px-3 sm:px-4 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
+              {ORDER_TABS.map(({ id, label, icon: Icon }) => (
+                <button key={id} type="button" onClick={() => setActiveTab(id)} aria-pressed={activeTab === id}
+                  aria-label={id === 'vehicle' ? 'Histórico do veículo' : undefined}
+                  className={`shrink-0 whitespace-nowrap px-3 py-4 text-[10px] font-black uppercase tracking-widest transition-all border-b-2 flex items-center gap-2 ${activeTab === id ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-dark-card' : 'border-transparent text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary'}`}>
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
+                </button>
+              ))}
             </nav>
           )}
 
-          <main className={`flex-1 overflow-y-auto bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6'}`}>
+          <main ref={contentRef} className={`min-h-0 flex-1 overflow-y-auto bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6'}`}>
             {showScheduling ? (
               <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex items-center gap-4 shadow-inner transition-colors">
@@ -1531,14 +1575,14 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
                           <div className="flex items-center gap-1">
                             <button
-                              onClick={() => setPreviewDoc(doc)}
+                              onClick={() => openDocument(doc, true)}
                               className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                               title="Visualizar"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => window.open(doc.url, '_blank')}
+                              onClick={() => openDocument(doc, false)}
                               className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
                               title="Baixar / Abrir Original"
                             >
@@ -1784,9 +1828,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 )}
 
                 {activeTab === 'history' && <OrderHistoryTimeline entries={orderHistory} />}
-
               </>
             )}
+            <div hidden={activeTab !== 'vehicle' || showScheduling}>
+              <VehicleOrderHistory currentOrder={order} orders={orders} history={history} />
+            </div>
           </main >
 
           {/* Document Deletion Confirmation Modal */}

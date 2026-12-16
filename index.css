@@ -48,6 +48,11 @@ body {
   backdrop-filter: blur(2px);
 }
 
+.order-details-dialog {
+  height: min(680px, 85vh);
+  height: min(680px, 85dvh);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

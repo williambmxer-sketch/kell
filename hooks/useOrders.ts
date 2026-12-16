@@ -73,7 +73,6 @@ export function useOrders() {
     const updateOrderStatus = async (orderId: string, status: OSStatus) => {
         const order = orders.find(o => o.id === orderId);
         if (order && order.status !== status) {
-            addHistoryLog(orderId, 'Mudança de Status', `Alterado para ${STATUS_CONFIG[status]?.label || status}`);
             setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status, updatedAt: new Date().toISOString() } : o));
             try {
                 await updateOrderService(orderId, { status });
@@ -81,7 +80,9 @@ export function useOrders() {
                 console.error('Failed to update status', err);
                 setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: order.status } : o));
                 toast.error('Erro ao atualizar status da OS.');
+                return;
             }
+            await addHistoryLog(orderId, 'Mudança de Status', `Alterado para ${STATUS_CONFIG[status]?.label || status}`);
         }
     };
 

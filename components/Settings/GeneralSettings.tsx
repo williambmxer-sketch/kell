@@ -122,7 +122,7 @@ const GeneralSettings: React.FC = () => {
                 }
             }
 
-            const updatedSettings = { ...settings, logo_url: logoUrl };
+            const updatedSettings = { ...settings, logo_url: logoUrl, logo_load_failed: logoFile ? false : settings.logo_load_failed };
             await updateSettings(updatedSettings);
             setSettings(updatedSettings);
 

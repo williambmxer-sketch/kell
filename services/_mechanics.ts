@@ -1,6 +1,9 @@
+import { tenantFrom } from './_tenant';
 import { Mechanic } from '../types';
 import { DEFAULT_MECHANIC_COLOR, isMechanicColor, validateMechanicPhoto } from '../utils/mechanicAppearance';
 import { supabase, getNextId } from './_client';
+import { tenantObjectPath } from './_storage';
+import { requireTenantId } from './_tenantContext';
 
 const PHOTO_BUCKET = 'mechanic-photos';
 const PHOTO_URL_TTL = 3600;
@@ -15,7 +18,7 @@ const mapMechanic = (row: { id: string; nome: string; ativo?: boolean | null; co
 });
 
 export const fetchMechanics = async (): Promise<Mechanic[]> => {
-  const { data, error } = await supabase.from('usuarios').select('*').eq('papel', 'MECHANIC');
+  const { data, error } = await tenantFrom('usuarios').select('*').eq('papel', 'MECHANIC');
   if (error) throw error;
   return data.map(mapMechanic);
 };
@@ -23,7 +26,7 @@ export const fetchMechanics = async (): Promise<Mechanic[]> => {
 export const createMechanic = async (name: string, appearance?: Pick<Mechanic, 'color' | 'photoPath'>): Promise<Mechanic> => {
   if (appearance && !isMechanicColor(appearance.color)) throw new Error('Cor inválida.');
   const id = await getNextId('usuarios');
-  const { data, error } = await supabase.from('usuarios')
+  const { data, error } = await tenantFrom('usuarios')
     .insert({ id, nome: name, papel: 'MECHANIC', ...(appearance && { cor_agenda: appearance.color, foto_path: appearance.photoPath }) })
     .select().single();
   if (error) throw error;
@@ -39,7 +42,7 @@ export const updateMechanic = async (id: string, updates: Partial<Omit<Mechanic,
     payload.cor_agenda = updates.color;
   }
   if (updates.photoPath !== undefined) payload.foto_path = updates.photoPath;
-  const { data, error } = await supabase.from('usuarios').update(payload)
+  const { data, error } = await tenantFrom('usuarios').update(payload)
     .eq('id', id).eq('papel', 'MECHANIC').select().single();
   if (error) throw error;
   return mapMechanic(data);
@@ -50,7 +53,7 @@ export const uploadMechanicPhoto = async (file: File): Promise<string> => {
   if (validation) throw new Error(validation);
   const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const extension = extensions[file.type];
-  const path = `photos/${crypto.randomUUID()}.${extension}`;
+  const path = tenantObjectPath(`photos/${crypto.randomUUID()}.${extension}`);
   const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, file, {
     contentType: file.type, upsert: false, cacheControl: '3600'
   });
@@ -61,14 +64,15 @@ export const uploadMechanicPhoto = async (file: File): Promise<string> => {
 export const deleteMechanicPhoto = async (path: string): Promise<void> => {
   const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
   if (error) throw error;
-  photoUrls.delete(path);
+  photoUrls.delete(`${requireTenantId()}:${path}`);
 };
 
 export const getMechanicPhotoUrl = async (path: string): Promise<string> => {
-  const cached = photoUrls.get(path);
+  const key = `${requireTenantId()}:${path}`;
+  const cached = photoUrls.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
   const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path, PHOTO_URL_TTL);
   if (error) throw error;
-  photoUrls.set(path, { url: data.signedUrl, expiresAt: Date.now() + 45 * 60 * 1000 });
+  photoUrls.set(key, { url: data.signedUrl, expiresAt: Date.now() + 45 * 60 * 1000 });
   return data.signedUrl;
 };

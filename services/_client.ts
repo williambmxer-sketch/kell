@@ -1,4 +1,5 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireTenantId } from './_tenantContext';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -38,14 +39,12 @@ export const updatePassword = async (newPassword: string) => {
 };
 
 export const getNextId = async (table: string): Promise<string> => {
-    const { data, error } = await supabase.from(table).select('id');
-    if (error) {
-        console.error(`Error fetching IDs for ${table}:`, error);
-        return Date.now().toString();
-    }
-    const ids = data.map(d => parseInt(d.id, 10)).filter(n => !isNaN(n));
-    const nextId = ids.length > 0 ? Math.max(...ids) + 1 : 1;
-    return String(nextId).padStart(2, '0');
+    const { data, error } = await supabase.rpc('allocate_tenant_record_id', {
+        p_tenant_id: requireTenantId(), p_table: table
+    });
+    if (error) throw error;
+    if (typeof data !== 'string') throw new Error('Não foi possível reservar o número do registro.');
+    return data;
 };
 
 export function mathRandomString() {

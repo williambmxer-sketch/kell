@@ -13,13 +13,14 @@ import Clients from './components/Clients';
 import Inventory from './components/Inventory';
 import Finance from './components/Finance';
 import Settings from './components/Settings';
-import Login from './components/Login';
 import { useOrders } from './hooks/useOrders';
 import { useClients } from './hooks/useClients';
 import { useInventory } from './hooks/useInventory';
 import { useFinance } from './hooks/useFinance';
 import { useMechanics } from './hooks/useMechanics';
-import { fetchSettings as fetchSettingsService, updateSettings as updateSettingsService, supabase, getSession } from './services/supabase';
+import { fetchSettings as fetchSettingsService } from './services/supabase';
+import TenantGate, { useTenantSelection } from './components/TenantGate';
+import { useTenantPwa } from './hooks/useTenantPwa';
 import { WorkshopSettings } from './types';
 
 export const WorkshopContext = React.createContext<{
@@ -75,11 +76,14 @@ export const WorkshopContext = React.createContext<{
   deleteOrder: ReturnType<typeof useOrders>['deleteOrder'];
 } | null>(null);
 
-const App: React.FC = () => {
+const WorkshopApp: React.FC = () => {
   const { canInstall } = usePwaInstall();
   const [settings, setSettings] = useState<WorkshopSettings | null>(null);
+  const tenantSelection = useTenantSelection();
+  const pwaReady = useTenantPwa(tenantSelection?.selectedId ?? null, settings);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const ordersHook = useOrders();
   const clientsHook = useClients();
@@ -89,32 +93,12 @@ const App: React.FC = () => {
 
   useBranding(settings);
 
-  // Auth Check
-  useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const session = await getSession();
-        setIsAuthenticated(!!session);
-      } catch {
-        setIsAuthenticated(false);
-      }
-    };
-    checkSession();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setIsAuthenticated(!!session);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
   // Load All Data
   useEffect(() => {
-    if (!isAuthenticated) return;
-
     const loadData = async () => {
       try {
         setIsLoading(true);
+        setLoadError(false);
         const [settingsData] = await Promise.all([
           fetchSettingsService(),
           ordersHook.load(),
@@ -123,9 +107,11 @@ const App: React.FC = () => {
           financeHook.load(),
           mechanicsHook.load()
         ]);
-        setSettings(settingsData || null);
+        if (!settingsData) throw new Error('Configuração da oficina não encontrada.');
+        setSettings(settingsData);
       } catch (error) {
         console.error('Error loading data from Supabase:', error);
+        setLoadError(true);
         toast.error('Erro ao carregar dados do sistema. Verifique sua conexão.');
       } finally {
         setIsLoading(false);
@@ -133,7 +119,7 @@ const App: React.FC = () => {
     };
 
     loadData();
-  }, [isAuthenticated]);
+  }, [loadAttempt]);
 
   const contextValue = useMemo(() => ({
     orders: ordersHook.orders,
@@ -194,21 +180,6 @@ const App: React.FC = () => {
     settings
   ]);
 
-  if (isAuthenticated === null) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-slate-900">
-        <div className="text-slate-400 flex flex-col items-center gap-4">
-          <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-          <p>Verificando autenticação...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Login onSuccess={() => setIsAuthenticated(true)} />;
-  }
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-slate-50">
@@ -220,12 +191,21 @@ const App: React.FC = () => {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 h-screen bg-slate-50 dark:bg-dark-root text-slate-700 dark:text-dark-text">
+        <p>Não foi possível carregar os dados da oficina.</p>
+        <button className="px-4 py-2 rounded-lg border" onClick={() => setLoadAttempt(n => n + 1)}>Tentar novamente</button>
+      </div>
+    );
+  }
+
   return (
     <ThemeProvider initialTheme={settings?.theme} initialSidebarMode={settings?.sidebarMode}>
       <Toaster position="bottom-right" richColors closeButton
-        offset={canInstall ? { bottom: 76 } : undefined}
-        mobileOffset={canInstall ? { bottom: 76 } : undefined} />
-      <PwaInstallButton />
+        offset={pwaReady && canInstall ? { bottom: 76 } : undefined}
+        mobileOffset={pwaReady && canInstall ? { bottom: 76 } : undefined} />
+      {pwaReady && <PwaInstallButton />}
       <WorkshopContext.Provider value={contextValue}>
         <Router>
           <div className="flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
@@ -248,4 +228,5 @@ const App: React.FC = () => {
   );
 };
 
+const App: React.FC = () => <TenantGate><WorkshopApp /></TenantGate>;
 export default App;

@@ -1,9 +1,8 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { readCachedTenantBranding } from '../services/_cachedTenantBranding';
 import { Lock, Mail, AlertCircle, Loader2 } from 'lucide-react';
-import { signIn, fetchSettings } from '../services/supabase';
-import { WorkshopSettings } from '../types';
-import PwaInstallButton from './PwaInstallButton';
+import { signIn } from '../services/supabase';
 
 interface LoginProps {
     onSuccess: () => void;
@@ -14,20 +13,6 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [settings, setSettings] = useState<WorkshopSettings | null>(null);
-
-    // Fetch settings for branding
-    useEffect(() => {
-        const loadSettings = async () => {
-            try {
-                const data = await fetchSettings();
-                setSettings(data);
-            } catch (err) {
-                console.error('Failed to load settings for login:', err);
-            }
-        };
-        loadSettings();
-    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -45,21 +30,23 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
         }
     };
 
-    const companyName = settings?.nome_oficina || 'Oficina Master Pro';
-    const logoUrl = settings?.logo_url || '/pwa/icon-192.png';
+    const [branding] = useState(readCachedTenantBranding);
+    const companyName = branding?.name || 'Oficina Master Pro';
+    useEffect(() => {
+        const icon = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+        if (!icon || !branding?.icon) return;
+        const original = icon.getAttribute('href');
+        icon.href = branding.icon;
+        return () => { if (original) icon.setAttribute('href', original); };
+    }, [branding]);
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-900 flex items-center justify-center p-4">
-            <PwaInstallButton />
             <div className="w-full max-w-md">
                 {/* Logo / Header */}
                 <div className="text-center mb-8">
-                    {logoUrl ? (
-                        <img
-                            src={logoUrl}
-                            alt={companyName}
-                            className="w-20 h-20 object-contain mx-auto mb-4 rounded-2xl bg-white/10 p-2"
-                        />
+                    {branding?.icon ? (
+                        <img src={branding.icon} alt={companyName} className="w-20 h-20 object-contain mx-auto mb-4 rounded-2xl" />
                     ) : (
                         <div className="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl shadow-indigo-500/30">
                             <Lock className="w-8 h-8 text-white" />

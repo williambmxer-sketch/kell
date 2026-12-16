@@ -1,10 +1,11 @@
+import { tenantFrom } from './_tenant';
 import { InventoryItem, Service, Gearbox } from '../types';
 import { supabase, getNextId, getUserId } from './_client';
 import { mapInventoryItemFromDB, mapServiceFromDB, mapGearboxFromDB } from './_mappers';
 
 // INVENTORY
 export const fetchInventory = async (): Promise<InventoryItem[]> => {
-    const { data, error } = await supabase.from('itens_estoque').select('*');
+    const { data, error } = await tenantFrom('itens_estoque').select('*');
     if (error) throw error;
     return data.map(mapInventoryItemFromDB);
 };
@@ -12,7 +13,7 @@ export const fetchInventory = async (): Promise<InventoryItem[]> => {
 export const createInventoryItem = async (item: Omit<InventoryItem, 'id'>): Promise<InventoryItem> => {
     const id = await getNextId('itens_estoque');
     const code = id;
-    const { data, error } = await supabase.from('itens_estoque').insert({
+    const { data, error } = await tenantFrom('itens_estoque').insert({
         id,
         codigo: code,
         nome: item.name,
@@ -36,18 +37,18 @@ export const updateInventoryItem = async (id: string, updates: Partial<Inventory
     if (updates.stock !== undefined) db.estoque = updates.stock;
     if (updates.minStock !== undefined) db.estoque_minimo = updates.minStock;
 
-    const { error } = await supabase.from('itens_estoque').update(db).eq('id', id);
+    const { error } = await tenantFrom('itens_estoque').update(db).eq('id', id);
     if (error) throw error;
 };
 
 export const deleteInventoryItem = async (id: string) => {
-    const { error } = await supabase.from('itens_estoque').delete().eq('id', id);
+    const { error } = await tenantFrom('itens_estoque').delete().eq('id', id);
     if (error) throw error;
 };
 
 // SERVICES
 export const fetchServices = async (): Promise<Service[]> => {
-    const { data, error } = await supabase.from('servicos').select('*');
+    const { data, error } = await tenantFrom('servicos').select('*');
     if (error) throw error;
     return data.map(mapServiceFromDB);
 };
@@ -56,7 +57,7 @@ export const createService = async (service: Service): Promise<Service> => {
     const newId = await getNextId('servicos');
     const user_id = await getUserId();
     const code = newId;
-    const { data, error } = await supabase.from('servicos').insert({
+    const { data, error } = await tenantFrom('servicos').insert({
         id: newId,
         user_id,
         codigo: code,
@@ -76,28 +77,25 @@ export const updateService = async (id: string, updates: Partial<Service>) => {
     if (updates.category) db.categoria = updates.category;
     if (updates.price) db.preco = updates.price;
     if (updates.time) db.tempo = updates.time;
-    const { error } = await supabase.from('servicos').update(db).eq('id', id);
+    const { error } = await tenantFrom('servicos').update(db).eq('id', id);
     if (error) throw error;
 };
 
 export const deleteService = async (id: string) => {
-    const { error } = await supabase.from('servicos').delete().eq('id', id);
+    const { error } = await tenantFrom('servicos').delete().eq('id', id);
     if (error) throw error;
 };
 
 // GEARBOXES
 export const fetchGearboxes = async (): Promise<Gearbox[]> => {
-    const { data, error } = await supabase.from('cambios').select('*').order('marca', { ascending: true });
-    if (error) {
-        console.error('Error fetching gearboxes:', error);
-        return [];
-    }
+    const { data, error } = await tenantFrom('cambios').select('*').order('marca', { ascending: true });
+    if (error) throw error;
     return data.map(mapGearboxFromDB);
 };
 
 export const createGearbox = async (engine: Gearbox): Promise<Gearbox> => {
     const newId = await getNextId('cambios');
-    const { data, error } = await supabase.from('cambios').insert({
+    const { data, error } = await tenantFrom('cambios').insert({
         id: newId,
         codigo: engine.code,
         modelo: engine.model,
@@ -111,7 +109,7 @@ export const createGearbox = async (engine: Gearbox): Promise<Gearbox> => {
 };
 
 export const updateGearbox = async (id: string, engine: Gearbox) => {
-    const { error } = await supabase.from('cambios').update({
+    const { error } = await tenantFrom('cambios').update({
         codigo: engine.code,
         modelo: engine.model,
         marca: engine.brand,
@@ -123,6 +121,6 @@ export const updateGearbox = async (id: string, engine: Gearbox) => {
 };
 
 export const deleteGearbox = async (id: string) => {
-    const { error } = await supabase.from('cambios').delete().eq('id', id);
+    const { error } = await tenantFrom('cambios').delete().eq('id', id);
     if (error) throw error;
 };
