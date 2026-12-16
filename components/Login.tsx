@@ -46,7 +46,7 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
     };
 
     const companyName = settings?.nome_oficina || 'Oficina Master Pro';
-    const logoUrl = settings?.logo_url;
+    const logoUrl = settings?.logo_url || '/pwa/icon-192.png';
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-900 flex items-center justify-center p-4">
