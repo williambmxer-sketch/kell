@@ -64,3 +64,18 @@ test('oculta a instalação em janela independente ou após appinstalled', () =>
   assert.equal(changing.getSnapshot(), false);
   changing.dispose();
 });
+
+test('mantém ajuda disponível sem evento e recupera o convite capturado cedo', async () => {
+  const { target } = createWindow();
+  const early = makePrompt('dismissed');
+  target.__kellPwaPrompt = early.event;
+  const controller = createPwaInstallController(target);
+  assert.equal(controller.getStatus(), 'available');
+  await controller.install();
+  assert.equal(early.calls(), 1);
+  assert.equal(controller.getStatus(), 'manual');
+  assert.equal(target.__kellPwaPrompt, undefined);
+  target.dispatchEvent(new Event('appinstalled'));
+  assert.equal(controller.getStatus(), 'installed');
+  controller.dispose();
+});

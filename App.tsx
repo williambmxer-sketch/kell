@@ -77,7 +77,7 @@ export const WorkshopContext = React.createContext<{
 } | null>(null);
 
 const WorkshopApp: React.FC = () => {
-  const { canInstall } = usePwaInstall();
+  const { status } = usePwaInstall();
   const [settings, setSettings] = useState<WorkshopSettings | null>(null);
   const tenantSelection = useTenantSelection();
   const pwaReady = useTenantPwa(tenantSelection?.selectedId ?? null, settings);
@@ -203,9 +203,9 @@ const WorkshopApp: React.FC = () => {
   return (
     <ThemeProvider initialTheme={settings?.theme} initialSidebarMode={settings?.sidebarMode}>
       <Toaster position="bottom-right" richColors closeButton
-        offset={pwaReady && canInstall ? { bottom: 76 } : undefined}
-        mobileOffset={pwaReady && canInstall ? { bottom: 76 } : undefined} />
-      {pwaReady && <PwaInstallButton />}
+        offset={status !== 'installed' ? { bottom: 76 } : undefined}
+        mobileOffset={status !== 'installed' ? { bottom: 76 } : undefined} />
+      <PwaInstallButton ready={pwaReady} />
       <WorkshopContext.Provider value={contextValue}>
         <Router>
           <div className="flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">

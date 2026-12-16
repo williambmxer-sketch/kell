@@ -5,10 +5,14 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+type InstallWindow = Window & { __kellPwaPrompt?: InstallPromptEvent };
+type InstallStatus = 'available' | 'manual' | 'installed';
+
 export const createPwaInstallController = (target?: Window) => {
   const displayMode = target?.matchMedia('(display-mode: standalone)');
-  let installed = displayMode?.matches ?? false;
-  let deferredPrompt: InstallPromptEvent | null = null;
+  const installWindow = target as InstallWindow | undefined;
+  let installed = Boolean(displayMode?.matches || (target?.navigator as Navigator & { standalone?: boolean } | undefined)?.standalone);
+  let deferredPrompt: InstallPromptEvent | null = installed ? null : installWindow?.__kellPwaPrompt ?? null;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach(listener => listener());
 
@@ -21,6 +25,7 @@ export const createPwaInstallController = (target?: Window) => {
   const onInstalled = () => {
     installed = true;
     deferredPrompt = null;
+    if (installWindow) delete installWindow.__kellPwaPrompt;
     notify();
   };
   const onDisplayModeChange = () => {
@@ -37,10 +42,12 @@ export const createPwaInstallController = (target?: Window) => {
       return () => { listeners.delete(listener); };
     },
     getSnapshot: () => !installed && deferredPrompt !== null,
+    getStatus: (): InstallStatus => installed ? 'installed' : deferredPrompt ? 'available' : 'manual',
     async install() {
       if (!deferredPrompt || installed) return;
       const prompt = deferredPrompt;
       deferredPrompt = null;
+      if (installWindow) delete installWindow.__kellPwaPrompt;
       notify();
       await prompt.prompt();
       const { outcome } = await prompt.userChoice;
@@ -61,6 +68,6 @@ const controller = createPwaInstallController(typeof window === 'undefined' ? un
 if (import.meta.hot) import.meta.hot.dispose(() => controller.dispose());
 
 export const usePwaInstall = () => ({
-  canInstall: useSyncExternalStore(controller.subscribe, controller.getSnapshot, () => false),
+  status: useSyncExternalStore(controller.subscribe, controller.getStatus, () => 'manual' as const),
   install: controller.install
 });
