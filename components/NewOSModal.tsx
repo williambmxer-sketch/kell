@@ -1,4 +1,4 @@
-import React, { useContext, useState, useMemo, useEffect } from 'react';
+import React, { useContext, useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
 import { OSStatus, Priority, VehicleCategory, Client, Vehicle, WorkshopOrder } from '../types';
@@ -8,9 +8,20 @@ interface NewOSModalProps {
   onClose: () => void;
 }
 
+const CHECK_IN_STAGES = [
+  { label: 'Tipo de serviço', color: 'bg-sky-500', text: 'text-sky-700 dark:text-sky-300', badge: 'bg-sky-100 dark:bg-sky-950' },
+  { label: 'Cliente', color: 'bg-blue-500', text: 'text-blue-700 dark:text-blue-300', badge: 'bg-blue-100 dark:bg-blue-950' },
+  { label: 'Veículo', color: 'bg-violet-500', text: 'text-violet-700 dark:text-violet-300', badge: 'bg-violet-100 dark:bg-violet-950' },
+  { label: 'Prioridade', color: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', badge: 'bg-amber-100 dark:bg-amber-950' },
+  { label: 'Sintomas', color: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', badge: 'bg-emerald-100 dark:bg-emerald-950' },
+] as const;
+
 const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   const context = useContext(WorkshopContext);
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const currentStage = CHECK_IN_STAGES[step - 1];
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (contentRef.current) contentRef.current.scrollTop = 0; }, [step]);
 
   // New States for Flow Refactor
   const [serviceType, setServiceType] = useState<'PRIVATE' | 'COMPANY'>('PRIVATE');
@@ -342,8 +353,8 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={handleCloseInternal}>
-      <div className="bg-white dark:bg-dark-card w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
-        <header className="p-6 border-b border-slate-100 dark:border-dark-border/50 bg-slate-50/50 dark:bg-dark-card/50">
+      <div role="dialog" aria-modal="true" aria-labelledby="check-in-title" className="check-in-dialog bg-white dark:bg-dark-card w-full rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
+        <header className="shrink-0 p-6 border-b border-slate-100 dark:border-dark-border/50 bg-slate-50/50 dark:bg-dark-card/50">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center gap-2">
               {(step > 1 || isRegisteringClient || isCreatingVehicle || selectedBrand || selectedGearbox) && (
@@ -362,18 +373,21 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                 </button>
               )}
               <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">Check-in Oficina</h2>
-                <p className="text-[10px] text-slate-400 dark:text-dark-muted uppercase font-black tracking-widest mt-0.5">Etapa {step}/5</p>
+                <h2 id="check-in-title" className="text-base font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">Check-in Oficina</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-[10px] text-slate-500 dark:text-dark-muted uppercase font-black tracking-widest">Etapa {step}/5</span>
+                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${currentStage.text} ${currentStage.badge}`}>{currentStage.label}</span>
+                </div>
               </div>
             </div>
             <button onClick={handleCloseInternal} className="p-2 hover:bg-slate-200 dark:hover:bg-dark-elevated rounded-xl transition-colors"><X className="w-4 h-4 text-slate-400 dark:text-dark-muted" /></button>
           </div>
-          <div className="flex gap-1.5 h-1.5 w-full">
-            {[1, 2, 3, 4, 5].map(s => <div key={s} className={`flex-1 rounded-full transition-all duration-300 ${step >= s ? 'bg-indigo-600' : 'bg-slate-200 dark:bg-dark-elevated'}`}></div>)}
+          <div role="progressbar" aria-label="Progresso do check-in" aria-valuemin={1} aria-valuemax={5} aria-valuenow={step} aria-valuetext={`${step} de 5, ${currentStage.label}`} className="flex gap-1.5 h-1.5 w-full">
+            {CHECK_IN_STAGES.map((stage, index) => <div key={stage.label} title={stage.label} className={`flex-1 rounded-full transition-colors duration-300 ${step >= index + 1 ? stage.color : 'bg-slate-200 dark:bg-dark-elevated'}`}></div>)}
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto max-h-[70vh]">
+        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
           {/* STEP 1: SERVICE TYPE */}
           {step === 1 && (
             <div className="p-6 space-y-6">
@@ -724,7 +738,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setStep(4)} className="flex-1 py-3 text-slate-400 dark:text-dark-muted font-black text-[10px] uppercase border border-slate-100 dark:border-dark-border rounded-xl">Voltar</button>
-                <button type="submit" className="flex-[2] py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-indigo-100 active:scale-95 transition-all">Finalizar Check-in</button>
+                <button type="submit" className="flex-[2] py-3 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-black text-[10px] uppercase rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 transition-colors">Finalizar Check-in</button>
               </div>
             </form>
           )}

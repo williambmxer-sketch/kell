@@ -53,6 +53,12 @@ body {
   height: min(920px, 94dvh);
 }
 
+.check-in-dialog {
+  max-width: 640px;
+  height: min(620px, calc(100vh - 2rem));
+  height: min(620px, calc(100dvh - 2rem));
+}
+
 #budget-pdf-content .budget-notes {
   field-sizing: content;
   white-space: pre-wrap;
