@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import ReactDOM from 'react-dom';
 import { WorkshopContext } from '../App';
 import { WorkshopOrder, OSStatus, Priority, VehicleCategory, ChecklistItem, OrderItem, OrderDocument } from '../types';
-import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ListChecks, Plus, Trash2, Clock, AlertCircle, ShoppingCart, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature } from 'lucide-react';
+import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft } from 'lucide-react';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
@@ -12,6 +12,8 @@ import { resolveStorageUrl } from '../services/supabase';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
 import OrderHistoryTimeline from './OrderHistoryTimeline';
 import VehicleOrderHistory from './VehicleOrderHistory';
+import QuickBudgetItemModal from './QuickBudgetItemModal';
+import BudgetDiscountInput from './BudgetDiscountInput';
 import { groupOrderHistory } from '../utils/orderHistoryPresentation';
 
 interface OSDetailsModalProps {
@@ -28,6 +30,9 @@ const ORDER_TABS = [
 ] as const;
 
 type OrderTab = typeof ORDER_TABS[number]['id'];
+
+const joinNoteLines = (value: string) => value.replace(/\r\n?/g, '\n')
+  .split(/\n\s*\n/).map(paragraph => paragraph.split('\n').map(line => line.trim()).filter(Boolean).join(' ')).join('\n\n');
 
 const PrintStyles = () => (
   <style>{`
@@ -78,9 +83,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const [hasChanges, setHasChanges] = useState(false);
   const [showScheduling, setShowScheduling] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = 0;
+    if (activeTab === 'items' && notesRef.current) notesRef.current.scrollTop = 0;
   }, [activeTab, showScheduling]);
   const [tempMechanicId, setTempMechanicId] = useState(initialOrder.mechanicId || '');
   const [tempDate, setTempDate] = useState(() => {
@@ -264,10 +271,6 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
   // Estados para adição de itens (Orçamento)
   const [isAddingItem, setIsAddingItem] = useState(false);
-  const [newItemType, setNewItemType] = useState<'PART' | 'SERVICE'>('PART');
-  const [newItemDesc, setNewItemDesc] = useState('');
-  const [newItemQty, setNewItemQty] = useState(1);
-  const [newItemPrice, setNewItemPrice] = useState(0);
   const [newObservation, setNewObservation] = useState('');
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [revertModal, setRevertModal] = useState<{ isOpen: boolean; targetStatus: OSStatus; label: string; message: string } | null>(null);
@@ -276,13 +279,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
   const [showBudgetSentModal, setShowBudgetSentModal] = useState(false);
   const [isRescheduling, setIsRescheduling] = useState(false); // New state for rescheduling mode
-  const [isWaitingParts, setIsWaitingParts] = useState(false);
-  const [daysToArrive, setDaysToArrive] = useState(2);
-  const [showPriceError, setShowPriceError] = useState(false);
-  const priceInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !(e.target instanceof Element && e.target.closest('dialog[open]'))) onClose();
+    };
     window.addEventListener('keydown', handleEsc);
     document.body.style.overflow = 'hidden'; // Lock scroll
 
@@ -800,93 +801,20 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     onClose();
   };
 
-  const handleAddItem = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newItemDesc.trim()) return;
-    if (newItemPrice <= 0) {
-      setShowPriceError(true);
-      priceInputRef.current?.focus();
-      return;
+  const addBudgetItem = async (draft: Omit<OrderItem, 'id'>) => {
+    const existing = order.items?.find(item => item.type === draft.type &&
+      item.description.trim().toLowerCase() === draft.description.toLowerCase() &&
+      item.price === draft.price && !item.waitingForParts && !draft.waitingForParts);
+    if (existing) {
+      const quantity = existing.quantity + draft.quantity;
+      await updateOrderItemService(existing.id, { quantity });
+      await updateOrder(order.id, { items: order.items.map(item => item.id === existing.id ? { ...item, quantity } : item) });
+      await addHistoryLog(order.id, 'Atualização de Item', `Qtd atualizada: ${existing.description} (${existing.quantity} -> ${quantity})`);
+    } else {
+      const saved = await addOrderItemService(order.id, { ...draft, id: '' });
+      await updateOrder(order.id, { items: [...(order.items || []), saved] });
+      await addHistoryLog(order.id, 'Adição de Item', `${draft.type === 'PART' ? 'Peça' : 'Serviço'}: ${draft.description}`);
     }
-
-    try {
-      // Check if item exists (Smart Add)
-      const existingItem = order.items?.find(i => i.description.toLowerCase() === newItemDesc.toLowerCase() && i.type === newItemType);
-
-      if (existingItem) {
-        // Update Quantity
-        const newQuantity = existingItem.quantity + newItemQty;
-        await updateOrderItemService(existingItem.id, { quantity: newQuantity });
-
-        // Update Local State
-        const updatedItems = order.items.map(i => i.id === existingItem.id ? { ...i, quantity: newQuantity } : i);
-        updateOrder(order.id, { items: updatedItems });
-
-        addHistoryLog(order.id, 'Atualização de Item', `Qtd atualizada: ${existingItem.description} (${existingItem.quantity} -> ${newQuantity})`);
-      } else {
-        // Create New Item
-        const itemPayload: OrderItem = {
-          id: '',
-          type: newItemType,
-          description: newItemDesc,
-          quantity: newItemQty,
-          price: newItemPrice,
-          waitingForParts: isWaitingParts,
-          expectedArrival: isWaitingParts ? new Date(Date.now() + daysToArrive * 24 * 60 * 60 * 1000).toISOString() : undefined
-        };
-
-        const savedItem = await addOrderItemService(order.id, itemPayload);
-        const newItems = [...(order.items || []), savedItem];
-        updateOrder(order.id, { items: newItems });
-
-        addHistoryLog(order.id, 'Adição de Item', `${newItemType === 'PART' ? 'Peça' : 'Serviço'}: ${newItemDesc}`);
-      }
-
-      // Reset fields
-      setNewItemDesc('');
-      setNewItemQty(1);
-      setNewItemPrice(0);
-      setIsWaitingParts(false);
-      setDaysToArrive(2);
-      setShowPriceError(false);
-    } catch (error) {
-      console.error("Failed to add/update item", error);
-      toast.error('Erro ao salvar item no banco de dados.');
-    }
-  };
-
-  const handleFinishAdding = async (e: React.MouseEvent) => {
-    // If there is pending data, try to add it first
-    if (newItemDesc.trim()) {
-      // Validate before trying to close
-      if (newItemPrice <= 0) {
-        setShowPriceError(true);
-        priceInputRef.current?.focus();
-        return; // Stop here, do not close
-      }
-      // Call adding logic
-      await handleAddItem(e as any);
-    }
-    // Close only if successful (handleAddItem resets fields on success) OR if it was empty
-    // If it failed/returned early, newItemDesc would still be full? 
-    // Actually handleAddItem is async, so we await it. 
-    // If handleAddItem returned early, newItemDesc is still there.
-    // If handleAddItem succeeded, newItemDesc is ''.
-
-    // We check state via ref or just check validation again?
-    // Actually simpler: checked validation above. If validation passed, handleAddItem RAN.
-    // handleAddItem clears newItemDesc on success.
-    // So distinct check:
-
-    /* 
-       Wait, handleAddItem returns logic void. We can't know easily if it succeeded without checking items or state.
-       But since `newItemDesc` state is updated asynchronously, we can't check it immediately after await? 
-       React state updates batch. 
-       Let's assume success if no error thrown. 
-       The safest way is to check `newItemPrice` again. 
-    */
-
-    setIsAddingItem(false);
   };
 
   const removeItem = async (itemId: string) => {
@@ -1248,8 +1176,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
-        <div className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
-          <header className="px-6 py-5 border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors">
+        <div className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
+          <header className="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors">
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${PRIORITY_CONFIG[order.priority].bg} ${PRIORITY_CONFIG[order.priority].color} ${PRIORITY_CONFIG[order.priority].border}`}>OS: #{order.id}</span>
@@ -1290,7 +1218,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </nav>
           )}
 
-          <main ref={contentRef} className={`min-h-0 flex-1 overflow-y-auto bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6'}`}>
+          <main ref={contentRef} className={`min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'items' && !showScheduling ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
             {showScheduling ? (
               <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex items-center gap-4 shadow-inner transition-colors">
@@ -1607,8 +1535,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 )}
 
                 {activeTab === 'items' && (
-                  <div id="budget-pdf-content" className="space-y-6 animate-in fade-in duration-300">
-                    <div className="flex items-center justify-between">
+                  <div id="budget-pdf-content" className="flex min-h-0 flex-1 flex-col gap-3 animate-in fade-in duration-300">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-col">
                         <h3 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-dark-text">Orçamento Detalhado</h3>
                         <p className="text-[9px] text-slate-400 dark:text-dark-muted font-bold uppercase tracking-widest font-mono">Peças e Mão de Obra</p>
@@ -1653,148 +1581,62 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                         </div>
                       </div>
                     </div>
-                    {isAddingItem && (
-                      <div className="p-4 bg-slate-50 dark:bg-dark-card/50 border border-slate-200 dark:border-dark-border/50 rounded-2xl space-y-4 animate-in slide-in-from-top-2 duration-200 shadow-inner">
-                        <div className="flex items-center justify-between border-b border-slate-200 dark:border-dark-border/50 pb-2 mb-2">
-                          <span className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">Novo Item</span>
-                          <button onClick={() => setIsAddingItem(false)} className="text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary transition-colors"><X className="w-3.5 h-3.5" /></button>
-                        </div>
-                        <form onSubmit={handleAddItem} className="space-y-3">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="col-span-1">
-                              <label className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1">Tipo</label>
-                              <div className="flex bg-slate-100 dark:bg-dark-elevated p-1 rounded-lg">
-                                <button
-                                  type="button"
-                                  className={`flex-1 py-1.5 text-[9px] font-black uppercase rounded-md transition-all ${newItemType === 'PART' ? 'bg-emerald-500 text-white shadow-md' : 'text-slate-400 dark:text-dark-secondary hover:text-slate-600 dark:hover:text-dark-secondary'}`}
-                                  onClick={() => { setNewItemType('PART'); setNewItemDesc(''); setNewItemPrice(0); }}
-                                >
-                                  Peças
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`flex-1 py-1.5 text-[9px] font-black uppercase rounded-md transition-all ${newItemType === 'SERVICE' ? 'bg-emerald-500 text-white shadow-md' : 'text-slate-400 dark:text-dark-secondary hover:text-slate-600 dark:hover:text-dark-secondary'}`}
-                                  onClick={() => { setNewItemType('SERVICE'); setNewItemDesc(''); setNewItemPrice(0); }}
-                                >
-                                  Serviços
-                                </button>
-                              </div>
-                            </div>
-                            <div className="col-span-1">
-                              <label className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1">Catálogo</label>
-                              <select className="w-full p-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-lg text-[10px] font-bold text-slate-900 dark:text-dark-text outline-none" onChange={(e) => {
-                                if (newItemType === 'PART') {
-                                  const item = inventory.find(i => i.id === e.target.value);
-                                  if (item) { setNewItemDesc(item.name); setNewItemPrice(item.salePrice); }
-                                } else {
-                                  const svc = services.find(s => s.id === e.target.value);
-                                  if (svc) { setNewItemDesc(svc.name); setNewItemPrice(svc.price); }
-                                }
-                              }}>
-                                <option value="">Selecionar...</option>
-                                {newItemType === 'PART' ? inventory.map(i => <option key={i.id} value={i.id}>{i.name}</option>) : services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                              </select>
-                            </div>
-                          </div>
-                          <div className="space-y-1"><label className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1">Descrição</label><input required type="text" className="w-full p-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-lg text-[10px] font-bold text-slate-900 dark:text-dark-text outline-none uppercase" value={newItemDesc} onChange={(e) => setNewItemDesc(e.target.value)} /></div>
-                          <div className="grid grid-cols-2 gap-3">
-                            <div><label className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1">Qtd</label><input type="number" min="1" className="w-full p-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-lg text-[10px] font-bold text-slate-900 dark:text-dark-text outline-none" value={newItemQty} onChange={(e) => setNewItemQty(Number(e.target.value))} /></div>
-                            <div>
-                              <label className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1">Preço R$</label>
-                              <input
-                                ref={priceInputRef}
-                                type="number"
-                                step="0.01"
-                                className={`w-full p-2 bg-white dark:bg-dark-primary border rounded-lg text-[10px] font-bold text-slate-900 dark:text-dark-text outline-none transition-colors ${showPriceError ? 'border-red-300 focus:border-red-400 bg-red-50 dark:bg-red-900/20' : 'border-slate-200 dark:border-dark-border'}`}
-                                value={newItemPrice}
-                                onChange={(e) => {
-                                  setNewItemPrice(Number(e.target.value));
-                                  if (Number(e.target.value) > 0) setShowPriceError(false);
-                                }}
-                              />
-                              {showPriceError && <p className="text-[8px] font-bold text-red-500 mt-1 ml-1 animate-in slide-in-from-top-1">Valor obrigatório</p>}
-                            </div>
-                          </div>
-
-                          {/* Waiting Parts Toggle */}
-                          {newItemType === 'PART' && (
-                            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-xl p-3 flex flex-col gap-3">
-                              <div className="flex items-center justify-between">
-                                <label className="text-[9px] font-black text-amber-700 dark:text-amber-400 uppercase tracking-widest">Aguardar Peça?</label>
-                                <div onClick={() => setIsWaitingParts(!isWaitingParts)} className={`w-8 h-4 rounded-full p-0.5 cursor-pointer transition-colors ${isWaitingParts ? 'bg-amber-500' : 'bg-slate-300 dark:bg-dark-border-strong'}`}>
-                                  <div className={`w-3 h-3 bg-white rounded-full shadow-sm transition-transform ${isWaitingParts ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                                </div>
-                              </div>
-
-                              {isWaitingParts && (
-                                <div className="space-y-1 animate-in slide-in-from-top-2">
-                                  <label className="text-[8px] font-black text-amber-600 dark:text-amber-500 uppercase tracking-widest ml-1">Dias para chegar</label>
-                                  <div className="flex gap-2 items-center">
-                                    <input
-                                      type="number"
-                                      min="1"
-                                      className="w-16 p-1.5 bg-white dark:bg-dark-primary border border-amber-200 dark:border-amber-900/50 rounded-lg text-[10px] font-bold text-amber-900 dark:text-amber-100 outline-none text-center"
-                                      value={daysToArrive}
-                                      onChange={(e) => setDaysToArrive(Number(e.target.value))}
-                                    />
-                                    <span className="text-[9px] font-bold text-amber-700">
-                                      Chegada: {new Date(Date.now() + daysToArrive * 24 * 60 * 60 * 1000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="flex gap-2 mt-2">
-                            <button type="button" onClick={handleFinishAdding} className="flex-1 py-2 text-slate-400 dark:text-dark-muted text-[9px] font-black uppercase border border-slate-200 dark:border-dark-border rounded-lg hover:bg-slate-50 dark:hover:bg-dark-card transition-colors">Concluir Adição</button>
-                            <button type="submit" className="flex-[2] py-2 bg-emerald-600 text-white text-[9px] font-black uppercase rounded-lg shadow-md hover:bg-emerald-700 transition-all flex items-center justify-center gap-1.5"><ShoppingCart className="w-3.5 h-3.5" /> Adicionar</button>
-                          </div>
-                        </form>
-                      </div>
-                    )}
-                    <div className="border border-slate-100 dark:border-dark-border rounded-2xl overflow-hidden shadow-sm">
+                    <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 custom-scrollbar dark:border-dark-border">
                       <table className="w-full text-left">
-                        <thead className="bg-slate-50 dark:bg-dark-elevated/50 border-b border-slate-100 dark:border-dark-border text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">
-                          <tr><th className="px-5 py-4">Descrição</th><th className="px-5 py-4 text-center">Tipo</th><th className="px-5 py-4 text-center">Qtd</th><th className="px-5 py-4 text-right">Total</th><th className="px-5 py-4 w-10"></th></tr>
+                        <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-elevated border-b border-slate-100 dark:border-dark-border text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">
+                          <tr><th className="px-4 py-2.5">Descrição</th><th className="px-3 py-2.5 text-center">Tipo</th><th className="px-3 py-2.5 text-center">Qtd</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 w-10"></th></tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 dark:divide-dark-border/50">
                           {order.items.length > 0 ? order.items.map(i => (
                             <tr key={i.id} className="hover:bg-slate-50 dark:hover:bg-dark-elevated/30 transition-colors group">
-                              <td className="px-5 py-4 text-xs font-bold text-slate-700 dark:text-dark-text uppercase">{i.description}</td>
-                              <td className="px-5 py-4 text-center"><span className={`text-[8px] font-black px-1.5 py-0.5 rounded border uppercase ${i.type === 'PART' ? 'bg-slate-50 dark:bg-slate-900/20 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-900/30' : 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border-purple-100 dark:border-purple-900/30'}`}>{i.type === 'PART' ? 'Peça' : 'M.O'}</span></td>
-                              <td className="px-5 py-4 text-center text-xs font-bold text-slate-500 dark:text-dark-secondary">{i.quantity}</td>
-                              <td className="px-5 py-4 text-right font-mono text-xs text-slate-900 dark:text-dark-text font-black tracking-tighter">R$ {(i.price * i.quantity).toLocaleString()}</td>
-                              <td className="px-5 py-4 text-right"><button onClick={() => removeItem(i.id)} disabled={!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION)} className={`text-slate-300 dark:text-dark-muted hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 ${!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION) ? 'hidden' : ''}`}><Trash2 className="w-3.5 h-3.5" /></button></td>
+                              <td className="px-4 py-2 text-sm font-semibold leading-5 text-slate-700 dark:text-dark-text uppercase">{i.description}</td>
+                              <td className="px-3 py-2 text-center"><span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border uppercase ${i.type === 'PART' ? 'bg-slate-50 dark:bg-slate-900/20 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-900/30' : 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border-purple-100 dark:border-purple-900/30'}`}>{i.type === 'PART' ? 'Peça' : 'M.O'}</span></td>
+                              <td className="px-3 py-2 text-center text-sm font-semibold text-slate-500 dark:text-dark-secondary">{i.quantity}</td>
+                              <td className="px-3 py-2 text-right whitespace-nowrap font-mono text-sm text-slate-900 dark:text-dark-text font-bold">R$ {(i.price * i.quantity).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                              <td className="px-3 py-2 text-right"><button aria-label={`Remover ${i.description}`} onClick={() => removeItem(i.id)} disabled={!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION)} className={`text-slate-300 dark:text-dark-muted hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION) ? 'hidden' : ''}`}><Trash2 className="w-3.5 h-3.5" /></button></td>
                             </tr>
                           )) : <tr><td colSpan={5} className="px-5 py-12 text-center text-[10px] text-slate-300 dark:text-dark-muted font-black uppercase">Nenhum item adicionado.</td></tr>}
                         </tbody>
-                        {order.items.length > 0 && <tfoot className="bg-slate-50/50 dark:bg-dark-elevated/30"><tr><td colSpan={3} className="px-5 py-3 text-right text-[10px] font-black text-slate-400 dark:text-dark-muted uppercase">Total:</td><td className="px-5 py-3 text-right font-mono text-sm text-indigo-600 dark:text-indigo-400 font-black">R$ {totalValue.toLocaleString()}</td><td></td></tr></tfoot>}
                       </table>
                     </div>
                     {/* Budget Controls */}
-                    <div className="mt-4 flex flex-col md:flex-row gap-4 animate-in slide-in-from-bottom-2 duration-300">
+                    <div className="budget-controls grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(190px,1fr)]">
                       {/* Notes Input */}
-                      <div className="flex-[2] bg-slate-50 dark:bg-dark-card/80 border border-slate-200 dark:border-dark-border rounded-2xl p-4 flex flex-col group focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900/30 transition-all">
-                        <div className="flex items-center gap-2 mb-2">
+                      <div className="budget-control-card min-w-0 bg-slate-50 dark:bg-dark-card/80 border border-slate-200 dark:border-dark-border rounded-xl p-3 flex flex-col transition-all">
+                        <div className="flex items-center gap-2 mb-1.5">
                           <FileText className="w-4 h-4 text-indigo-500" />
-                          <label className="text-[10px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">Observações do Orçamento (Impresso)</label>
+                          <label htmlFor="budget-notes" className="text-[10px] font-bold text-slate-500 dark:text-dark-secondary uppercase tracking-wider">Observações do orçamento · impresso</label>
+                          {(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION) && !isFinished && /\n/.test(localNotes) && (
+                            <button type="button" title="Unir linhas simples e manter parágrafos" onClick={() => { setLocalNotes(joinNoteLines(localNotes)); setHasChanges(true); }}
+                              className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-200 dark:text-dark-secondary dark:hover:bg-dark-elevated">
+                              <AlignLeft size={12} /> Unir linhas
+                            </button>
+                          )}
                         </div>
                         <textarea
+                          id="budget-notes"
+                          ref={notesRef}
+                          rows={4}
+                          wrap="soft"
                           value={localNotes}
                           onChange={(e) => { setLocalNotes(e.target.value); setHasChanges(true); }}
-                          className="flex-1 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl p-3 text-xs text-slate-700 dark:text-dark-secondary font-medium outline-none resize-none focus:border-indigo-300 dark:focus:border-indigo-700 transition-all placeholder:text-slate-300 dark:placeholder:text-dark-muted"
+                          className="budget-notes min-h-[84px] max-h-[160px] w-full bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-lg px-3 py-2 text-xs leading-[1.5] text-slate-700 dark:text-dark-secondary outline-none resize-y focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-colors placeholder:text-slate-400 dark:placeholder:text-dark-muted custom-scrollbar"
                           placeholder="Ex: Garantia de 90 dias. Validade da proposta de 15 dias."
                           disabled={!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION) || isFinished}
                         />
                       </div>
 
                       {/* Financials Input */}
-                      <div className="flex-1 bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-2xl p-4 flex flex-col gap-3 shadow-sm">
+                      <div className="budget-control-card min-w-0 bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-xl p-3 flex flex-col justify-between gap-2">
+                        <div className="flex justify-between items-center gap-2 px-1">
+                          <span className="text-[10px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">Subtotal</span>
+                          <span className="text-sm font-bold text-slate-700 dark:text-dark-text whitespace-nowrap">R$ {subtotalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
                         <div>
-                          <label className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest pl-1">Desconto</label>
+                          <label htmlFor="budget-discount" className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest pl-1">Desconto</label>
                           <div className="flex gap-2 mt-1">
                             <select
+                              aria-label="Tipo de desconto"
                               value={discountType}
                               onChange={(e) => { setDiscountType(e.target.value as 'value' | 'percent'); setHasChanges(true); }}
                               className="w-16 p-2 bg-slate-50 dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-xs font-bold text-slate-700 dark:text-dark-secondary outline-none focus:border-indigo-500 text-center uppercase"
@@ -1803,19 +1645,14 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                               <option value="value">R$</option>
                               <option value="percent">%</option>
                             </select>
-                            <input
-                              type="number"
-                              value={discount === 0 ? '' : discount}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setDiscount(val === '' ? 0 : Number(val));
-                                setHasChanges(true);
-                              }}
-                              className="flex-1 p-2 bg-slate-50 dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-xs font-bold text-slate-900 dark:text-dark-text outline-none focus:border-indigo-500 text-right"
-                              placeholder="0,00"
+                            <BudgetDiscountInput
+                              key={discountType}
+                              value={discount}
+                              onChange={(value) => { setDiscount(value); setHasChanges(true); }}
                               disabled={!(order.status === OSStatus.BUDGET || order.status === OSStatus.RECEPTION) || isFinished}
                             />
                           </div>
+                          {discountType === 'percent' && <div className="mt-1 text-right text-[10px] text-slate-500 dark:text-dark-secondary">− R$ {discountValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>}
                         </div>
                         <div className="h-px bg-slate-100 dark:bg-dark-elevated my-1"></div>
                         <div className="flex justify-between items-center px-1">
@@ -1834,6 +1671,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
               <VehicleOrderHistory currentOrder={order} orders={orders} history={history} />
             </div>
           </main >
+          {isAddingItem && <QuickBudgetItemModal inventory={inventory} services={services} onAdd={addBudgetItem} onClose={() => setIsAddingItem(false)} />}
 
           {/* Document Deletion Confirmation Modal */}
           {docToDelete && (
