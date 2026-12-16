@@ -2,8 +2,7 @@ import React, { useContext, useState } from 'react';
 import { WorkshopContext } from '../App';
 import { OSStatus, WorkshopOrder, Priority } from '../types';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
-import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Sun, Moon, Columns3, List, FileDown } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
+import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Columns3, List, FileDown } from 'lucide-react';
 import OSDetailsModal from './OSDetailsModal';
 import NewOSModal from './NewOSModal';
 import ProductionOrderList from './ProductionOrderList';
@@ -14,7 +13,6 @@ import { toast } from 'sonner';
 
 const Dashboard: React.FC = () => {
   const context = useContext(WorkshopContext);
-  const { theme, toggleTheme } = useTheme();
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isNewOSModalOpen, setIsNewOSModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -142,118 +140,62 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden p-4 lg:p-6 gap-4 transition-colors duration-300">
-      <header className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div>
-          <h2 className="text-2xl font-black text-slate-900 dark:text-dark-text tracking-tight transition-colors">Painel de Produção</h2>
-          <p className="text-slate-500 dark:text-dark-secondary text-sm font-medium">Fluxo operacional do diagnóstico à finalização.</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 lg:gap-4">
-          {/* Date Filter Inputs */}
-          <div title="Período aplicado às OS finalizadas" className="flex items-center gap-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl p-1 shadow-sm transition-opacity duration-200">
-            <div className="flex items-center gap-2 px-2 border-r border-slate-200 dark:border-dark-border">
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  checked={isDateFilterEnabled}
-                  onChange={(e) => setIsDateFilterEnabled(e.target.checked)}
-                />
-                <div className="w-7 h-4 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 dark:peer-focus:ring-indigo-800 rounded-full peer dark:bg-dark-elevated peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all dark:border-gray-600 peer-checked:bg-indigo-600"></div>
-                <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-dark-secondary">
-                  {isDateFilterEnabled ? 'ON' : 'OFF'}
-                </span>
-              </label>
-            </div>
-            <div className={`flex items-center gap-2 transition-opacity duration-200 ${!isDateFilterEnabled ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
-              <input
-                type="date"
-                value={dateRange.start}
-                onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
-                className="bg-transparent border-none text-xs font-bold text-slate-600 dark:text-dark-secondary outline-none focus:ring-0 w-24 uppercase tracking-tighter text-right"
-                disabled={!isDateFilterEnabled}
-              />
-              <span className="text-slate-300 dark:text-dark-muted">|</span>
-              <input
-                type="date"
-                value={dateRange.end}
-                onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
-                className="bg-transparent border-none text-xs font-bold text-slate-600 dark:text-dark-secondary outline-none focus:ring-0 w-24 uppercase tracking-tighter"
-                disabled={!isDateFilterEnabled}
-              />
-            </div>
-          </div>
-
-          {/* Tema */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={theme === 'dark' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
-            aria-label={theme === 'dark' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
-            className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:bg-dark-card dark:border-dark-border dark:text-dark-secondary hover:bg-slate-100 dark:hover:bg-dark-hover transition-colors"
-          >
-            {theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
-          <select
-            value={mechanicFilter}
-            onChange={(e) => setMechanicFilter(e.target.value)}
-            className="bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl px-3 py-2 text-xs font-bold text-slate-700 dark:text-dark-text outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm transition-colors"
-          >
-            <option value="all">Todos os Mecânicos</option>
-            {mechanics.filter(m => m.active || orders.some(o => o.mechanicId === m.id)).map(m => (
-              <option key={m.id} value={m.id}>{m.name}{!m.active ? ' (inativo)' : ''}</option>
-            ))}
-          </select>
-
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Buscar por placa, cliente ou OS..."
-              className="pl-10 pr-4 py-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-sm w-64 focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-medium text-slate-900 dark:text-dark-text placeholder-slate-400"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <button
-            onClick={() => setIsNewOSModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 transition-all shadow-sm active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Check-in
-          </button>
-        </div>
+      <header className="shrink-0">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-dark-text tracking-tight">Painel de Produção</h2>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-dark-border dark:bg-dark-primary" aria-label="Visualização">
-          {(['kanban', 'list'] as const).map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}
-            className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${view === mode ? 'bg-slate-800 text-white dark:bg-dark-elevated dark:text-dark-text' : 'text-slate-600 dark:text-dark-secondary'}`}>
-            {mode === 'kanban' ? <Columns3 size={15} /> : <List size={15} />}{mode === 'kanban' ? 'Kanban' : 'Lista'}
-          </button>)}
+      <div className="production-toolbar shrink-0">
+        <div className="production-search production-toolbar-control">
+          <Search size={16} className="shrink-0" />
+          <input type="text" aria-label="Buscar por placa, cliente ou OS" placeholder="Buscar placa, cliente ou OS..."
+            value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </div>
+        <select aria-label="Filtrar por mecânico" value={mechanicFilter} onChange={e => setMechanicFilter(e.target.value)}
+          className="production-toolbar-control production-mechanic">
+          <option value="all">Todos os mecânicos</option>
+          {mechanics.filter(m => m.active || orders.some(o => o.mechanicId === m.id)).map(m => (
+            <option key={m.id} value={m.id}>{m.name}{!m.active ? ' (inativo)' : ''}</option>
+          ))}
+        </select>
         <select aria-label="Filtrar por status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as OSStatus | 'all')}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
+          className="production-toolbar-control production-status">
           <option value="all">Todos os status ativos</option>
           <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
           <optgroup label="Encerradas"><option value={OSStatus.FINISHED}>{STATUS_CONFIG[OSStatus.FINISHED].label}</option></optgroup>
         </select>
-        {view === 'list' && <>
-          <select aria-label="Ordenar lista" value={sort} onChange={e => changeSort(e.target.value as ProductionSort)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
-            <option value="arrival">Ordem de chegada</option><option value="scheduled">Agendamento</option>
-            <option value="priority">Prioridade</option><option value="status">Status</option><option value="manual">Ordem manual</option>
-          </select>
-          {sort !== 'manual' && <button type="button" onClick={() => setDescending(value => !value)} title="Inverter ordem" aria-label="Inverter ordem"
-            className="rounded-xl border border-slate-200 bg-white p-2 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">{descending ? <ArrowDown size={16} /> : <ArrowUp size={16} />}</button>}
-          {sort === 'manual' && <span className="text-xs text-slate-500 dark:text-dark-muted">Use as setas nas linhas para organizar.</span>}
-        </>}
-        <button type="button" disabled={!listOrders.length || exporting} onClick={exportPdf}
-          className="ml-auto flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
-          <FileDown size={16} />{exporting ? 'Gerando PDF...' : 'Exportar PDF'}
+        <div className="production-toolbar-control production-dates" title="Período aplicado às OS finalizadas">
+          <input type="checkbox" aria-label="Filtrar período das OS finalizadas" checked={isDateFilterEnabled}
+            onChange={e => setIsDateFilterEnabled(e.target.checked)} />
+          <input type="date" aria-label="Data inicial das OS finalizadas" value={dateRange.start} disabled={!isDateFilterEnabled}
+            onChange={e => setDateRange(prev => ({ ...prev, start: e.target.value }))} />
+          <span aria-hidden="true">–</span>
+          <input type="date" aria-label="Data final das OS finalizadas" value={dateRange.end} disabled={!isDateFilterEnabled}
+            onChange={e => setDateRange(prev => ({ ...prev, end: e.target.value }))} />
+        </div>
+        <div className="production-view-switch" role="group" aria-label="Visualização">
+          {(['kanban', 'list'] as const).map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>
+            {mode === 'kanban' ? <Columns3 size={15} /> : <List size={15} />}{mode === 'kanban' ? 'Kanban' : 'Lista'}
+          </button>)}
+        </div>
+        <button type="button" onClick={() => setIsNewOSModalOpen(true)} className="production-new-order">
+          <Plus size={16} /> Nova OS
         </button>
       </div>
 
+      {view === 'list' && <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <select aria-label="Ordenar lista" value={sort} onChange={e => changeSort(e.target.value as ProductionSort)}
+          className="production-toolbar-control">
+          <option value="arrival">Ordem de chegada</option><option value="scheduled">Agendamento</option>
+          <option value="priority">Prioridade</option><option value="status">Status</option><option value="manual">Ordem manual</option>
+        </select>
+        {sort !== 'manual' && <button type="button" onClick={() => setDescending(value => !value)} title="Inverter ordem" aria-label="Inverter ordem"
+          className="production-toolbar-control justify-center w-10">{descending ? <ArrowDown size={16} /> : <ArrowUp size={16} />}</button>}
+        {sort === 'manual' && <span className="text-xs text-slate-500 dark:text-dark-muted">Use as setas nas linhas para organizar.</span>}
+        <button type="button" disabled={!listOrders.length || exporting} onClick={exportPdf}
+          className="production-toolbar-control ml-auto disabled:opacity-50">
+          <FileDown size={16} />{exporting ? 'Gerando PDF...' : 'Exportar PDF'}
+        </button>
+      </div>}
       {view === 'list' ? <ProductionOrderList orders={listOrders} vehicles={vehicles} clients={clients} mechanics={mechanics}
         manual={sort === 'manual'} onOpen={setSelectedOrderId} onMove={moveOrder} /> :
       <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 custom-scrollbar">
