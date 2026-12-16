@@ -2,6 +2,44 @@ import { WorkshopSettings } from '../types';
 import { supabase } from './_client';
 import { mapSettingsFromDB } from './_mappers';
 
+
+const companyAssetPath = (value: string): string | null => {
+    const referencePrefix = 'storage://company-assets/';
+    if (value.startsWith(referencePrefix)) return value.slice(referencePrefix.length) || null;
+
+    try {
+        const url = new URL(value);
+        const projectUrl = new URL(import.meta.env.VITE_SUPABASE_URL);
+        if (url.origin !== projectUrl.origin) return null;
+        const match = /^\/storage\/v1\/object\/(?:public|sign)\/company-assets\/(.+)$/.exec(url.pathname);
+        return match ? decodeURIComponent(match[1]) : null;
+    } catch {
+        return null;
+    }
+};
+
+const resolveCompanyAssetUrl = async (value: string): Promise<string> => {
+    const path = companyAssetPath(value);
+    if (!path) return value;
+
+    const { data, error } = await supabase.storage.from('company-assets').createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+};
+
+const mapSettingsWithLogo = async (row: any): Promise<WorkshopSettings> => {
+    const settings = mapSettingsFromDB(row);
+    if (settings.logo_url) {
+        try {
+            settings.logo_url = await resolveCompanyAssetUrl(settings.logo_url);
+        } catch (error) {
+            console.error('Erro ao carregar a logo privada da oficina:', error);
+            settings.logo_url = undefined;
+        }
+    }
+    return settings;
+};
+
 // SETTINGS
 export const fetchSettings = async (): Promise<WorkshopSettings | null> => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -13,7 +51,7 @@ export const fetchSettings = async (): Promise<WorkshopSettings | null> => {
         .maybeSingle();
 
     if (globalData && globalData.nome_oficina && globalData.nome_oficina !== 'Oficina Master Pro') {
-        return mapSettingsFromDB(globalData);
+        return await mapSettingsWithLogo(globalData);
     }
 
     if (user) {
@@ -23,16 +61,16 @@ export const fetchSettings = async (): Promise<WorkshopSettings | null> => {
             .eq('id', user.id)
             .maybeSingle();
 
-        if (userData) return mapSettingsFromDB(userData);
+        if (userData) return await mapSettingsWithLogo(userData);
     }
 
     if (!user && (!globalData || globalData.nome_oficina === 'Oficina Master Pro')) {
         const { data: anyData } = await supabase.from('configuracoes').select('*').limit(1).maybeSingle();
-        if (anyData) return mapSettingsFromDB(anyData);
+        if (anyData) return await mapSettingsWithLogo(anyData);
     }
 
     if (!globalData) return null;
-    return mapSettingsFromDB(globalData);
+    return await mapSettingsWithLogo(globalData);
 };
 
 export const updateSettings = async (settings: Partial<WorkshopSettings>) => {
@@ -76,6 +114,14 @@ export const uploadLogo = async (file: File): Promise<{ url: string | null; erro
         return { url: null, error: error.message };
     }
 
-    const { data: { publicUrl } } = supabase.storage.from('company-assets').getPublicUrl(fileName);
-    return { url: publicUrl };
+    const { data: signedData, error: signedError } = await supabase.storage
+        .from('company-assets')
+        .createSignedUrl(fileName, 3600);
+
+    if (signedError) {
+        console.error('Error creating signed logo URL:', signedError);
+        return { url: null, error: signedError.message };
+    }
+
+    return { url: signedData.signedUrl };
 };
