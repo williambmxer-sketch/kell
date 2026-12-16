@@ -55,8 +55,149 @@ body {
 
 .check-in-dialog {
   max-width: 640px;
-  height: min(620px, calc(100vh - 2rem));
-  height: min(620px, calc(100dvh - 2rem));
+  height: min(700px, calc(100vh - 2rem));
+  height: min(700px, calc(100dvh - 2rem));
+  --check-option-bg: #fafafa;
+  --check-option-border: #cbd0d7;
+  --check-option-text: #242a33;
+  --check-muted: #58616e;
+  --check-selected-bg: #eaf2ff;
+  --check-accent: #2563eb;
+}
+
+.check-in-client-form input {
+  margin-top: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  line-height: 1.25rem;
+}
+.check-in-client-form :is(label, .space-y-1 > label) { line-height: 1rem; }
+.check-in-client-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+.check-in-account-switch { min-height: 2.375rem; }
+@media (max-width: 480px) {
+  .check-in-client-identity { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+}
+
+html.dark .check-in-dialog {
+  --check-option-bg: #373737;
+  --check-option-border: #555;
+  --check-option-text: #f2f2f2;
+  --check-muted: #c1c1c1;
+  --check-selected-bg: #293b50;
+  --check-accent: #60a5fa;
+}
+
+.check-in-dialog .check-in-option {
+  background: var(--check-option-bg);
+  border-color: var(--check-option-border);
+  color: var(--check-option-text);
+}
+
+.check-in-dialog .check-in-option :is(h3, p) { color: var(--check-option-text); }
+.check-in-dialog .check-in-option p { color: var(--check-muted); }
+.check-in-dialog .check-in-option:hover { border-color: var(--check-accent); }
+.check-in-dialog .check-in-option[aria-pressed="true"] {
+  background: var(--check-selected-bg);
+  border-color: var(--check-accent);
+  box-shadow: inset 0 0 0 1px var(--check-accent);
+}
+.check-in-dialog .check-in-option[aria-pressed="true"] h3 { color: var(--check-accent); }
+.check-in-dialog .check-in-option p { font-size: 0.75rem; line-height: 1.4; }
+.check-in-dialog :is(label, p, span).text-slate-400 { color: var(--check-muted); }
+.check-in-dialog :is(input, textarea, select) {
+  border-color: var(--check-option-border);
+  color: var(--check-option-text);
+}
+.check-in-dialog :is(input, textarea)::placeholder { color: var(--check-muted); opacity: 1; }
+.check-in-dialog :is(.check-in-primary, button.bg-indigo-600) {
+  background: #2563eb;
+  color: #fff;
+  box-shadow: none;
+}
+.check-in-dialog :is(.check-in-primary, button.bg-indigo-600):hover { background: #1d4ed8; }
+.check-in-dialog :is(.check-in-option, .check-in-primary, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--check-accent);
+  outline-offset: 2px;
+}
+html.dark .check-in-dialog .check-in-restoration {
+  background: #3d3426;
+  border-color: #755a2c;
+}
+html.dark .check-in-dialog .check-in-restoration span { color: #f7c66b; }
+html.dark .check-in-dialog .check-in-priority {
+  background: var(--check-option-bg);
+  border-color: var(--check-option-border);
+}
+html.dark .check-in-dialog .check-in-priority[data-priority="LOW"] { color: #6ee7b7; }
+html.dark .check-in-dialog .check-in-priority[data-priority="MEDIUM"] { color: #fcd34d; }
+html.dark .check-in-dialog .check-in-priority[data-priority="HIGH"] { color: #fca5a5; }
+
+.check-in-content[data-stage="2"] {
+  --stage-surface: #f7f7f7;
+  --stage-border: #d1d1d1;
+  --stage-ink: #292929;
+  --stage-detail: #575757;
+}
+.check-in-content[data-stage="3"] {
+  --stage-surface: #f7f7f7;
+  --stage-border: #d1d1d1;
+  --stage-ink: #292929;
+  --stage-detail: #575757;
+}
+html.dark .check-in-content[data-stage="2"] {
+  --stage-surface: #383838;
+  --stage-border: #525252;
+  --stage-ink: #ededed;
+  --stage-detail: #bcbcbc;
+}
+html.dark .check-in-content[data-stage="3"] {
+  --stage-surface: #383838;
+  --stage-border: #525252;
+  --stage-ink: #ededed;
+  --stage-detail: #bcbcbc;
+}
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option {
+  background: var(--stage-surface);
+  border-color: var(--stage-border);
+  color: var(--stage-ink);
+}
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option p.font-bold {
+  color: var(--stage-ink);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option p:not(.font-bold),
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option > svg {
+  color: var(--stage-detail);
+}
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option:hover {
+  border-color: var(--stage-detail);
+  filter: brightness(1.06);
+}
+.check-in-dialog .check-in-content[data-stage="3"] .check-in-option svg.lucide-car { color: var(--stage-detail); }
+.check-in-dialog .check-in-content:is([data-stage="2"], [data-stage="3"]) .check-in-option-icon {
+  background: var(--check-option-bg);
+  color: var(--stage-ink);
+  border: 1px solid var(--stage-border);
+}
+.check-in-dialog .check-in-add-option {
+  color: #303030;
+  border-color: #bdbdbd;
+  background: #e7e7e7;
+}
+.check-in-dialog .check-in-add-option:hover { background: #dcdcdc; }
+html.dark .check-in-dialog .check-in-add-option {
+  color: #ededed;
+  border-color: #626262;
+  background: #454545;
+}
+html.dark .check-in-dialog .check-in-add-option:hover { background: #505050; }
+.check-in-dialog .check-in-content[data-stage="2"] input[placeholder="Buscar cliente..."] {
+  border-color: var(--stage-border);
 }
 
 #budget-pdf-content .budget-notes {

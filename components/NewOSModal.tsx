@@ -10,9 +10,9 @@ interface NewOSModalProps {
 
 const CHECK_IN_STAGES = [
   { label: 'Tipo de serviço', color: 'bg-sky-500', text: 'text-sky-700 dark:text-sky-300', badge: 'bg-sky-100 dark:bg-sky-950' },
-  { label: 'Cliente', color: 'bg-blue-500', text: 'text-blue-700 dark:text-blue-300', badge: 'bg-blue-100 dark:bg-blue-950' },
-  { label: 'Veículo', color: 'bg-violet-500', text: 'text-violet-700 dark:text-violet-300', badge: 'bg-violet-100 dark:bg-violet-950' },
-  { label: 'Prioridade', color: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', badge: 'bg-amber-100 dark:bg-amber-950' },
+  { label: 'Cliente', color: 'bg-violet-500', text: 'text-violet-700 dark:text-violet-300', badge: 'bg-violet-100 dark:bg-violet-950' },
+  { label: 'Veículo', color: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', badge: 'bg-amber-100 dark:bg-amber-950' },
+  { label: 'Prioridade', color: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-300', badge: 'bg-rose-100 dark:bg-rose-950' },
   { label: 'Sintomas', color: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', badge: 'bg-emerald-100 dark:bg-emerald-950' },
 ] as const;
 
@@ -21,12 +21,12 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const currentStage = CHECK_IN_STAGES[step - 1];
   const contentRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (contentRef.current) contentRef.current.scrollTop = 0; }, [step]);
 
   // New States for Flow Refactor
   const [serviceType, setServiceType] = useState<'PRIVATE' | 'COMPANY'>('PRIVATE');
   const [isRestoration, setIsRestoration] = useState(false);
-  const [showAllClients, setShowAllClients] = useState(false);
 
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
@@ -93,6 +93,12 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
     return context.vehicles.filter(v => v.clientId === selectedClient.id);
   }, [context, selectedClient]);
 
+  const showingClientList = step === 2 && !isRegisteringClient;
+  const showingVehicleList = step === 3 && !!selectedClient && !isCreatingVehicle && clientVehicles.length > 0 && !selectedBrand;
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [step, clientSearch, isRegisteringClient, isCreatingVehicle]);
+
   const handleCloseInternal = () => {
     if (conflictData) {
       setConflictData(null);
@@ -136,16 +142,11 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   };
 
   const filteredClients = useMemo(() => {
-    let list = clients.filter(c => c.active !== false);
-
-    // Filter by Service Type (unless Show All is verified)
-    if (!showAllClients) {
-      list = list.filter(c => c.type === serviceType || (!c.type && serviceType === 'PRIVATE')); // Default legacy clients to PRIVATE if undefined
-    }
+    const list = clients.filter(c => c.active !== false && (c.type === serviceType || (!c.type && serviceType === 'PRIVATE')));
 
     if (!clientSearch) return list;
     return list.filter(c => (c.name || '').toLowerCase().includes(clientSearch.toLowerCase()) || (c.cpf || '').includes(clientSearch));
-  }, [clients, clientSearch, serviceType, showAllClients]);
+  }, [clients, clientSearch, serviceType]);
 
   const handleCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -387,7 +388,8 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
           </div>
         </header>
 
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="min-h-0 flex-1 flex flex-col pb-4">
+        <div ref={contentRef} data-stage={step} className={`check-in-content min-h-0 flex-1 ${showingClientList || showingVehicleList ? 'overflow-hidden' : 'overflow-y-auto'} custom-scrollbar`}>
           {/* STEP 1: SERVICE TYPE */}
           {step === 1 && (
             <div className="p-6 space-y-6">
@@ -396,7 +398,8 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                 <div className="grid grid-cols-1 gap-3 mt-2">
                   <button
                     onClick={() => setServiceType('PRIVATE')}
-                    className={`flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${serviceType === 'PRIVATE' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 ring-1 ring-indigo-600' : 'border-slate-200 dark:border-dark-border hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-slate-50 dark:hover:bg-dark-elevated/50'}`}
+                    aria-pressed={serviceType === 'PRIVATE'}
+                    className="check-in-option flex items-center gap-4 p-4 rounded-xl border transition-colors text-left"
                   >
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center ${serviceType === 'PRIVATE' ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400' : 'bg-slate-100 dark:bg-dark-elevated text-slate-400 dark:text-dark-muted'}`}>
                       <UserCheck className="w-5 h-5" />
@@ -409,7 +412,8 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
 
                   <button
                     onClick={() => setServiceType('COMPANY')}
-                    className={`flex items-center gap-4 p-4 rounded-xl border transition-all text-left ${serviceType === 'COMPANY' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 ring-1 ring-indigo-600' : 'border-slate-200 dark:border-dark-border hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-slate-50 dark:hover:bg-dark-elevated/50'}`}
+                    aria-pressed={serviceType === 'COMPANY'}
+                    className="check-in-option flex items-center gap-4 p-4 rounded-xl border transition-colors text-left"
                   >
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center ${serviceType === 'COMPANY' ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400' : 'bg-slate-100 dark:bg-dark-elevated text-slate-400 dark:text-dark-muted'}`}>
                       <Briefcase className="w-5 h-5" />
@@ -422,17 +426,17 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-xl">
-                <div onClick={() => setIsRestoration(!isRestoration)} className={`w-6 h-6 rounded border flex items-center justify-center cursor-pointer transition-colors ${isRestoration ? 'bg-amber-500 border-amber-600 text-white' : 'bg-white dark:bg-dark-card border-amber-200 dark:border-amber-800'}`}>
+              <button type="button" role="checkbox" aria-checked={isRestoration} onClick={() => setIsRestoration(!isRestoration)} className="check-in-restoration w-full text-left flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-xl">
+                <span className={`w-6 h-6 shrink-0 rounded border flex items-center justify-center transition-colors ${isRestoration ? 'bg-amber-500 border-amber-600 text-white' : 'bg-white dark:bg-dark-card border-amber-200 dark:border-amber-800'}`}>
                   {isRestoration && <Sparkles className="w-3.5 h-3.5" />}
-                </div>
-                <div className="flex-1 cursor-pointer" onClick={() => setIsRestoration(!isRestoration)}>
-                  <h4 className="text-xs font-black text-amber-800 dark:text-amber-400 uppercase">Projeto de Restauração / Premium</h4>
-                  <p className="text-[10px] text-amber-600/80 dark:text-amber-500 font-medium">Marque esta opção para serviços de alta complexidade</p>
-                </div>
-              </div>
+                </span>
+                <span className="flex-1">
+                  <span className="block text-xs font-black text-amber-800 dark:text-amber-400 uppercase">Projeto de Restauração / Premium</span>
+                  <span className="block text-[10px] text-amber-600/80 dark:text-amber-500 font-medium">Marque esta opção para serviços de alta complexidade</span>
+                </span>
+              </button>
 
-              <button onClick={() => setStep(2)} className="w-full py-3.5 bg-indigo-600 text-white font-black text-xs uppercase rounded-xl shadow-lg hover:bg-indigo-700 transition-all flex items-center justify-center gap-2">
+              <button onClick={() => setStep(2)} className="check-in-primary w-full py-3.5 text-white font-black text-xs uppercase rounded-xl transition-colors flex items-center justify-center gap-2">
                 Continuar <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -441,14 +445,21 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
           {/* STEP 2: CLIENT SELECTION */}
           {step === 2 && (
             isRegisteringClient ? (
-              <form onSubmit={handleCreateClient} className="p-6 space-y-4 animate-in fade-in slide-in-from-right-4">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between mb-4 bg-slate-50 dark:bg-dark-card/50 p-3 rounded-xl border border-slate-100 dark:border-dark-border">
-                    <span className="text-[10px] font-black text-slate-500 dark:text-dark-secondary uppercase tracking-widest">Tipo de Conta</span>
-                    <div className="flex items-center gap-3">
+              <form onSubmit={handleCreateClient} className="check-in-client-form px-4 py-3 sm:px-6 sm:py-4 space-y-2.5">
+                <div className="check-in-client-identity">
+                  <div className="space-y-1 min-w-0">
+                    <label htmlFor="check-in-client-name" className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Nome Completo</label>
+                    <input id="check-in-client-name" required className={inputClasses} value={newClient.name} onChange={e => setNewClient({ ...newClient, name: e.target.value })} placeholder="Nome do cliente" />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black text-slate-500 dark:text-dark-secondary uppercase tracking-widest">Tipo de conta</span>
+                    <div className="check-in-account-switch flex items-center gap-2">
                       <span className={`text-[10px] font-black uppercase transition-colors ${newClient.type === 'PRIVATE' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-dark-muted'}`}>Particular</span>
                       <button
                         type="button"
+                        role="switch"
+                        aria-label="Conta empresarial"
+                        aria-checked={newClient.type === 'COMPANY'}
                         onClick={() => setNewClient(prev => ({ ...prev, type: prev.type === 'PRIVATE' ? 'COMPANY' : 'PRIVATE' }))}
                         className={`relative w-10 h-5 rounded-full transition-colors ${newClient.type === 'COMPANY' ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-dark-border-strong'}`}
                       >
@@ -459,12 +470,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Nome Completo</label>
-                  <input required className={inputClasses} value={newClient.name} onChange={e => setNewClient({ ...newClient, name: e.target.value })} placeholder="Nome do cliente" />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">CPF/CNPJ</label>
                     <input required className={inputClasses} value={newClient.cpf} onChange={e => setNewClient({ ...newClient, cpf: e.target.value })} placeholder="Documento" />
@@ -476,10 +482,10 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                 </div>
 
                 {/* Address Section */}
-                <div className="pt-2 border-t border-slate-100">
-                  <label className="text-[9px] font-black text-indigo-600 uppercase tracking-widest mb-3 block">Endereço Completo</label>
+                <div className="pt-2 border-t border-slate-200 dark:border-dark-border">
+                  <label className="text-[9px] font-black text-slate-500 dark:text-dark-secondary uppercase tracking-widest mb-1.5 block">Endereço Completo</label>
 
-                  <div className="grid grid-cols-[120px_1fr] gap-3 mb-3">
+                  <div className="grid grid-cols-[minmax(78px,110px)_1fr] gap-2 mb-2">
                     <div className="space-y-1">
                       <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">CEP</label>
                       <input
@@ -504,43 +510,37 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                   </div>
 
                   {/* ... other address fields (Number, Neighborhood, City, State) ... */}
-                  <div className="grid grid-cols-[80px_1fr] gap-3 mb-3">
+                  <div className="grid grid-cols-[minmax(60px,80px)_1fr] gap-2 mb-2">
                     <div className="space-y-1"><label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Número</label><input className={inputClasses} value={newClient.addressNumber || ''} onChange={e => setNewClient({ ...newClient, addressNumber: e.target.value })} placeholder="123" /></div>
                     <div className="space-y-1"><label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Bairro</label><input className={inputClasses} value={newClient.neighborhood || ''} onChange={e => setNewClient({ ...newClient, neighborhood: e.target.value })} placeholder="Bairro" /></div>
                   </div>
-                  <div className="grid grid-cols-[1fr_60px] gap-3">
+                  <div className="grid grid-cols-[1fr_60px] gap-2">
                     <div className="space-y-1"><label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Cidade</label><input className={inputClasses} value={newClient.city || ''} onChange={e => setNewClient({ ...newClient, city: e.target.value })} placeholder="Cidade" /></div>
                     <div className="space-y-1"><label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">UF</label><input className={inputClasses} value={newClient.state || ''} onChange={e => setNewClient({ ...newClient, state: e.target.value })} placeholder="UF" maxLength={2} /></div>
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex gap-2 pt-1">
                   <button type="button" onClick={() => setIsRegisteringClient(false)} className="flex-1 py-3 text-slate-400 dark:text-dark-muted font-black text-[10px] uppercase border border-slate-100 dark:border-dark-border rounded-xl hover:bg-slate-50 dark:hover:bg-dark-elevated transition-colors">Cancelar</button>
                   <button type="submit" className="flex-[2] py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl">Confirmar e Seguir</button>
                 </div>
               </form>
             ) : (
-              <div className="p-6 space-y-4">
-                <div className="flex items-center justify-between mb-2">
+              <div className="h-full min-h-0 p-6 flex flex-col gap-3">
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                     {serviceType === 'PRIVATE' ? 'Clientes Particulares' : 'Clientes Empresariais'}
                   </p>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase">Mostrar Todos</span>
-                    <button onClick={() => setShowAllClients(!showAllClients)} className={`relative w-9 h-5 rounded-full transition-colors ${showAllClients ? 'bg-indigo-600' : 'bg-slate-300'}`}>
-                      <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${showAllClients ? 'left-[18px]' : 'left-0.5'}`}></div>
-                    </button>
-                  </label>
+                  <button type="button" onClick={() => { setNewClient(prev => ({ ...prev, type: serviceType })); setIsRegisteringClient(true); }} className="check-in-add-option px-3 py-1.5 border rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5"><Plus size={14} /> Novo cliente</button>
                 </div>
 
-                <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" placeholder="Buscar cliente..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} /></div>
+                <div className="relative shrink-0"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" aria-label="Buscar cliente" placeholder="Buscar cliente..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} /></div>
 
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                  <button onClick={() => { setNewClient(prev => ({ ...prev, type: serviceType })); setIsRegisteringClient(true); }} className="w-full py-3 border-2 border-dashed border-slate-200 dark:border-dark-border/50 bg-slate-50 dark:bg-dark-card/30 rounded-xl text-slate-500 dark:text-dark-secondary font-black text-[10px] uppercase tracking-widest hover:border-indigo-200 dark:hover:border-indigo-700 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-colors">+ NOVO CLIENTE</button>
+                <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1 pb-2">
                   {filteredClients.map(c => (
-                    <button key={c.id} onClick={() => { setSelectedClient(c); setStep(3); }} className="w-full flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-dark-border/50 hover:bg-slate-50 dark:hover:bg-dark-elevated/30 transition-all text-left group">
+                    <button key={c.id} onClick={() => { setSelectedClient(c); setStep(3); }} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${c.type === 'COMPANY' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-dark-card text-slate-400 dark:text-dark-secondary'}`}>
+                        <div className={`check-in-option-icon w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${c.type === 'COMPANY' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-dark-card text-slate-400 dark:text-dark-secondary'}`}>
                           {c.type === 'COMPANY' ? <Briefcase className="w-4 h-4" /> : <User className="w-4 h-4" />}
                         </div>
                         <div>
@@ -562,17 +562,18 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
 
           {/* STEP 3: VEHICLE SELECTION */}
           {step === 3 && selectedClient && (
-            <div className="p-6">
+            <div className={showingVehicleList ? 'h-full min-h-0 p-6' : 'p-6'}>
               {!isCreatingVehicle && clientVehicles.length > 0 && !selectedBrand ? (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="h-full min-h-0 flex flex-col gap-3">
+                  <div className="shrink-0 flex items-center justify-between">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Veículos Cadastrados</p>
                   </div>
-                  <div className="space-y-2">
+                  <button type="button" onClick={() => setIsCreatingVehicle(true)} className="check-in-add-option shrink-0 self-start px-3 py-1.5 border rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5"><Plus size={14} /> Novo veículo</button>
+                  <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1 pb-2">
                     {clientVehicles.map(v => (
-                      <button key={v.id} onClick={() => selectExistingVehicle(v)} className="w-full flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-dark-border/50 hover:bg-slate-50 dark:hover:bg-dark-elevated/30 text-left group">
+                      <button key={v.id} onClick={() => selectExistingVehicle(v)} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
                         <div className="flex items-center gap-3">
-                          <Car className="w-5 h-5 text-slate-400" />
+                          <span className="check-in-option-icon w-8 h-8 shrink-0 rounded-lg flex items-center justify-center"><Car className="w-5 h-5" /></span>
                           <div>
                             <p className="font-bold text-slate-900 dark:text-dark-text text-xs uppercase group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{v.brand} {v.model}</p>
                             <p className="text-[9px] font-mono text-slate-400 dark:text-dark-muted uppercase">{v.plate} • {v.color}</p>
@@ -581,7 +582,6 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                         <ChevronRight className="w-4 h-4 text-slate-300 dark:text-dark-muted" />
                       </button>
                     ))}
-                    <button onClick={() => setIsCreatingVehicle(true)} className="w-full py-3 border-2 border-dashed border-slate-100 dark:border-dark-border/50 rounded-xl text-slate-400 dark:text-dark-muted font-black text-[10px] uppercase tracking-widest">+ Adicionar Novo Veículo</button>
                   </div>
                 </div>
               ) : (
@@ -680,7 +680,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                                           <Plus className="w-3 h-3" /> NOVA MARCA
                                         </button>
                                         {filteredBrands?.map(b => (
-                                          <button key={b.id} onClick={() => setSelectedBrand(b.name)} className="p-3 border border-slate-200 dark:border-dark-border/50 rounded-xl hover:border-indigo-600 dark:hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-all text-center group">
+                                          <button key={b.id} onClick={() => setSelectedBrand(b.name)} className="check-in-option p-3 border rounded-xl transition-colors text-center group">
                                             <span className="text-xs font-black text-slate-700 dark:text-dark-secondary group-hover:text-indigo-700 dark:group-hover:text-indigo-300 uppercase">{b.name}</span>
                                           </button>
                                         ))}
@@ -695,7 +695,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                                   <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                                     <button onClick={() => setIsRegisteringGearbox(true)} className="w-full py-3 border-2 border-dashed border-slate-200 dark:border-dark-border/50 bg-slate-50 dark:bg-dark-card/30 rounded-xl text-slate-500 dark:text-dark-secondary font-black text-[10px] uppercase tracking-widest hover:border-indigo-200 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">+ NOVO MODELO</button>
                                     {filteredGearboxes.map(g => (
-                                      <button key={g.id} onClick={() => { setSelectedGearbox(g); setIsCreatingVehicle(true); }} className="w-full flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-dark-border/50 hover:bg-slate-50 dark:hover:bg-dark-elevated/30 text-left group">
+                                      <button key={g.id} onClick={() => { setSelectedGearbox(g); setIsCreatingVehicle(true); }} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
                                         <div className="flex items-center gap-3">
                                           <Car className="w-5 h-5 text-slate-400" />
                                           <div><p className="font-bold text-slate-900 dark:text-dark-text text-xs uppercase group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{g.model}</p><p className="text-[9px] font-mono text-slate-400 dark:text-dark-muted uppercase">{g.specs}</p></div>
@@ -723,7 +723,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Urgência do Atendimento</label>
               <div className="grid grid-cols-1 gap-2">
                 {[{ id: Priority.LOW, label: 'Baixa', color: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30' }, { id: Priority.MEDIUM, label: 'Média', color: 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/30' }, { id: Priority.HIGH, label: 'Alta / Crítica', color: 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/30' }].map(p => (
-                  <button key={p.id} type="button" onClick={() => { setPriority(p.id); setStep(5); }} className={`p-4 rounded-xl border font-black text-[11px] uppercase tracking-widest text-left ${p.color} hover:shadow-md transition-all`}>{p.label}</button>
+                  <button key={p.id} type="button" data-priority={p.id} onClick={() => { setPriority(p.id); setStep(5); }} className={`check-in-priority p-4 rounded-xl border font-black text-[11px] uppercase tracking-widest text-left ${p.color} transition-colors`}>{p.label}</button>
                 ))}
               </div>
             </div>
@@ -742,6 +742,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
               </div>
             </form>
           )}
+        </div>
         </div>
       </div>
 
