@@ -2,11 +2,15 @@ import React, { useContext, useState } from 'react';
 import { WorkshopContext } from '../App';
 import { OSStatus, WorkshopOrder, Priority } from '../types';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
-import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Sparkles, Briefcase, Sun, Moon } from 'lucide-react';
+import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Sun, Moon, Columns3, List, FileDown } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import OSDetailsModal from './OSDetailsModal';
 import NewOSModal from './NewOSModal';
-import { formatScheduledDate, formatScheduledTime } from '../utils/date';
+import ProductionOrderList from './ProductionOrderList';
+import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, normalizeProductionText, sortProductionOrders, type ProductionSort } from '../utils/productionPanel';
+import { exportProductionReport } from '../services/productionReport';
+import { useTenantSelection } from './TenantGate';
+import { toast } from 'sonner';
 
 const Dashboard: React.FC = () => {
   const context = useContext(WorkshopContext);
@@ -15,6 +19,19 @@ const Dashboard: React.FC = () => {
   const [isNewOSModalOpen, setIsNewOSModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [mechanicFilter, setMechanicFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<OSStatus | 'all'>('all');
+  const [view, setView] = useState<'kanban' | 'list'>('kanban');
+  const [sort, setSort] = useState<ProductionSort>('scheduled');
+  const [descending, setDescending] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const tenantId = useTenantSelection()?.selectedId;
+  const manualKey = `kell:production-order:${tenantId || 'default'}`;
+  const [manualIds, setManualIds] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(manualKey) || '[]');
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+    } catch { return []; }
+  });
 
   // Date Range Filter State
   const [isDateFilterEnabled, setIsDateFilterEnabled] = useState(true);
@@ -41,7 +58,14 @@ const Dashboard: React.FC = () => {
 
   if (!context) return null;
 
-  const { orders, vehicles, clients, mechanics } = context;
+  const { orders, vehicles, clients, mechanics, history, settings } = context;
+  const historyByOrder = new Map<string, typeof history>();
+  for (const event of history) {
+    const events = historyByOrder.get(event.orderId) || [];
+    events.push(event);
+    historyByOrder.set(event.orderId, events);
+  }
+  const stageDateFor = (order: typeof orders[number], status: OSStatus) => getStageDate(order, historyByOrder.get(order.id) || [], status);
 
   // Filtrando para não exibir RECEPTION
   const columns: OSStatus[] = Object.values(OSStatus).filter(status => status !== OSStatus.RECEPTION);
@@ -49,28 +73,51 @@ const Dashboard: React.FC = () => {
   const filteredOrders = orders.filter(o => {
     const vehicle = vehicles.find(v => v.id === o.vehicleId);
     const client = vehicle ? clients.find(c => c.id === vehicle.clientId) : null;
-    const searchStr = `${o.id} ${vehicle?.model} ${vehicle?.plate} ${client?.name}`.toLowerCase();
-    const matchesSearch = searchStr.includes(searchTerm.toLowerCase());
+    const searchStr = normalizeProductionText(`${o.id} ${vehicle?.brand || ''} ${vehicle?.model || ''} ${vehicle?.plate || ''} ${client?.name || ''}`);
+    const matchesSearch = searchStr.includes(normalizeProductionText(searchTerm));
     const matchesMechanic = mechanicFilter === 'all' || o.mechanicId === mechanicFilter;
-
-    return matchesSearch && matchesMechanic;
+    const matchesStatus = matchesProductionStatus(o.status, statusFilter);
+    const finishedDate = o.status === OSStatus.FINISHED ? stageDateFor(o, OSStatus.FINISHED) : null;
+    const date = (finishedDate || o.scheduledDate || o.createdAt || '').slice(0, 10);
+    const matchesDate = o.status !== OSStatus.FINISHED || !isDateFilterEnabled ||
+      ((!dateRange.start || date >= dateRange.start) && (!dateRange.end || date <= dateRange.end));
+    return matchesSearch && matchesMechanic && matchesStatus && matchesDate;
   });
+
+  const arrivalIds = sortProductionOrders(orders, 'arrival', false, []).map(o => o.id);
+  const knownIds = new Set(arrivalIds);
+  const allManualIds = [...new Set([...manualIds.filter(id => knownIds.has(id)), ...arrivalIds])];
+  const listOrders = sortProductionOrders(filteredOrders, sort, descending, allManualIds);
+  const changeSort = (nextSort: ProductionSort) => {
+    if (nextSort === 'manual' && !manualIds.length) {
+      const ids = sortProductionOrders(orders, sort, descending, allManualIds).map(o => o.id);
+      setManualIds(ids);
+      try { localStorage.setItem(manualKey, JSON.stringify(ids)); } catch { /* armazenamento indisponível */ }
+    }
+    setSort(nextSort);
+    setDescending(false);
+  };
+  const moveOrder = (id: string, direction: -1 | 1) => {
+    const next = moveProductionOrder(allManualIds, listOrders.map(o => o.id), id, direction);
+    setManualIds(next);
+    try { localStorage.setItem(manualKey, JSON.stringify(next)); } catch { /* armazenamento indisponível */ }
+  };
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      const filterText = [
+        `Status: ${statusFilter === 'all' ? 'Em andamento' : STATUS_CONFIG[statusFilter].label}`,
+        `Mecânico: ${mechanics.find(m => m.id === mechanicFilter)?.name || 'Todos'}`,
+        searchTerm ? `Busca: ${searchTerm}` : '',
+        isDateFilterEnabled ? `Finalizados: ${dateRange.start || 'início'} a ${dateRange.end || 'hoje'}` : ''
+      ].filter(Boolean).join(' | ');
+      await exportProductionReport(listOrders, vehicles, clients, mechanics, settings?.nome_oficina || 'Oficina', filterText);
+    } catch (error) { console.error(error); toast.error('Não foi possível exportar o PDF.'); }
+    finally { setExporting(false); }
+  };
 
   const getOrdersInStatus = (status: OSStatus) => {
     let ordersInStatus = filteredOrders.filter(o => o.status === status);
-
-    // Filtro de data só na coluna Finalizado
-    if (status === OSStatus.FINISHED && isDateFilterEnabled) {
-      ordersInStatus = ordersInStatus.filter(o => {
-        const targetDateStr = o.scheduledDate
-          ? o.scheduledDate.split('T')[0]
-          : o.createdAt.split('T')[0];
-        return (
-          (!dateRange.start || targetDateStr >= dateRange.start) &&
-          (!dateRange.end || targetDateStr <= dateRange.end)
-        );
-      });
-    }
 
     const sortType = columnSort[status];
 
@@ -94,16 +141,16 @@ const Dashboard: React.FC = () => {
   const selectedOrder = orders.find(o => o.id === selectedOrderId);
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden p-6 gap-6 transition-colors duration-300">
-      <header className="flex items-center justify-between shrink-0">
+    <div className="flex-1 flex flex-col h-full overflow-hidden p-4 lg:p-6 gap-4 transition-colors duration-300">
+      <header className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <h2 className="text-2xl font-black text-slate-900 dark:text-dark-text tracking-tight transition-colors">Painel de Produção</h2>
           <p className="text-slate-500 dark:text-dark-secondary text-sm font-medium">Fluxo operacional do diagnóstico à finalização.</p>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2 lg:gap-4">
           {/* Date Filter Inputs */}
-          <div className="flex items-center gap-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl p-1 shadow-sm transition-opacity duration-200">
+          <div title="Período aplicado às OS finalizadas" className="flex items-center gap-2 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl p-1 shadow-sm transition-opacity duration-200">
             <div className="flex items-center gap-2 px-2 border-r border-slate-200 dark:border-dark-border">
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -153,8 +200,8 @@ const Dashboard: React.FC = () => {
             className="bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl px-3 py-2 text-xs font-bold text-slate-700 dark:text-dark-text outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm transition-colors"
           >
             <option value="all">Todos os Mecânicos</option>
-            {mechanics.filter(m => m.active).map(m => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+            {mechanics.filter(m => m.active || orders.some(o => o.mechanicId === m.id)).map(m => (
+              <option key={m.id} value={m.id}>{m.name}{!m.active ? ' (inativo)' : ''}</option>
             ))}
           </select>
 
@@ -178,14 +225,45 @@ const Dashboard: React.FC = () => {
         </div>
       </header>
 
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-dark-border dark:bg-dark-primary" aria-label="Visualização">
+          {(['kanban', 'list'] as const).map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}
+            className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${view === mode ? 'bg-slate-800 text-white dark:bg-dark-elevated dark:text-dark-text' : 'text-slate-600 dark:text-dark-secondary'}`}>
+            {mode === 'kanban' ? <Columns3 size={15} /> : <List size={15} />}{mode === 'kanban' ? 'Kanban' : 'Lista'}
+          </button>)}
+        </div>
+        <select aria-label="Filtrar por status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as OSStatus | 'all')}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
+          <option value="all">Todos os status ativos</option>
+          <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
+          <optgroup label="Encerradas"><option value={OSStatus.FINISHED}>{STATUS_CONFIG[OSStatus.FINISHED].label}</option></optgroup>
+        </select>
+        {view === 'list' && <>
+          <select aria-label="Ordenar lista" value={sort} onChange={e => changeSort(e.target.value as ProductionSort)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
+            <option value="arrival">Ordem de chegada</option><option value="scheduled">Agendamento</option>
+            <option value="priority">Prioridade</option><option value="status">Status</option><option value="manual">Ordem manual</option>
+          </select>
+          {sort !== 'manual' && <button type="button" onClick={() => setDescending(value => !value)} title="Inverter ordem" aria-label="Inverter ordem"
+            className="rounded-xl border border-slate-200 bg-white p-2 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">{descending ? <ArrowDown size={16} /> : <ArrowUp size={16} />}</button>}
+          {sort === 'manual' && <span className="text-xs text-slate-500 dark:text-dark-muted">Use as setas nas linhas para organizar.</span>}
+        </>}
+        <button type="button" disabled={!listOrders.length || exporting} onClick={exportPdf}
+          className="ml-auto flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50 dark:border-dark-border dark:bg-dark-primary dark:text-dark-text">
+          <FileDown size={16} />{exporting ? 'Gerando PDF...' : 'Exportar PDF'}
+        </button>
+      </div>
+
+      {view === 'list' ? <ProductionOrderList orders={listOrders} vehicles={vehicles} clients={clients} mechanics={mechanics}
+        manual={sort === 'manual'} onOpen={setSelectedOrderId} onMove={moveOrder} /> :
       <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 custom-scrollbar">
         <div className="flex gap-4 h-full w-full">
-          {columns.map((status) => {
+          {columns.filter(status => matchesProductionStatus(status, statusFilter)).map((status) => {
             const isFinished = status === OSStatus.FINISHED;
             return (
               <div
                 key={status}
-                className={`flex-1 min-w-0 flex flex-col h-full rounded-2xl border transition-colors duration-300 ${isFinished
+                className={`flex-1 min-w-[245px] ${statusFilter !== 'all' ? 'max-w-[360px]' : ''} flex flex-col h-full rounded-2xl border transition-colors duration-300 ${isFinished
                   ? 'bg-slate-200 dark:bg-dark-root border-slate-300 dark:border-dark-border'
                   : 'bg-slate-100 dark:bg-dark-primary border-slate-200 dark:border-dark-border'
                   }`}
@@ -247,6 +325,9 @@ const Dashboard: React.FC = () => {
                     const vehicle = vehicles.find(v => v.id === order.vehicleId);
                     const client = vehicle ? clients.find(c => c.id === vehicle.clientId) : null;
                     const priorityInfo = PRIORITY_CONFIG[order.priority];
+                    const stageLabel = status === OSStatus.BUDGET ? 'Entrada' : status === OSStatus.APPROVAL ? 'Orçamento enviado' :
+                      status === OSStatus.SCHEDULED ? 'Montagem' : status === OSStatus.EXECUTION ? 'Em execução' : 'Finalizado';
+                    const stageDate = status === OSStatus.BUDGET ? order.createdAt : status === OSStatus.SCHEDULED ? order.scheduledDate : stageDateFor(order, status);
 
                     return (
                       <div
@@ -270,18 +351,14 @@ const Dashboard: React.FC = () => {
                           <span className="text-xs truncate font-medium">{client?.name}</span>
                         </div>
 
-                          {order.scheduledDate && (
+                          {(
                             <div className="mt-3 flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/60 px-2 py-1.5 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/5 dark:text-emerald-300">
                               <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span className="text-[10px] font-medium leading-4">
-                                {order.status === OSStatus.FINISHED ? 'Finalizado' :
-                                  order.status === OSStatus.SCHEDULED ? 'Montagem' :
-                                    order.status === OSStatus.EXECUTION ? 'Execução' :
-                                      order.status === OSStatus.BUDGET ? 'Orçamento' : 'Previsão'}
-                              </span>
-                              <time dateTime={order.scheduledDate} className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">
-                                {formatScheduledDate(order.scheduledDate)} <span aria-hidden="true">·</span> {formatScheduledTime(order.scheduledDate)}
-                              </time>
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="text-[10px] font-medium leading-4">{stageLabel}</span>
+                                {stageDate ? <time dateTime={stageDate} className="whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">{formatProductionDate(stageDate)}</time>
+                                  : <span className="text-[10px]">Data não registrada</span>}
+                              </div>
                           </div>
                         )}
 
@@ -317,7 +394,7 @@ const Dashboard: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </div>}
 
       {selectedOrder && (
         <OSDetailsModal

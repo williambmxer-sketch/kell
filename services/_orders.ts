@@ -72,16 +72,17 @@ export const fetchVehicleVisits = async (vehicleId: string, currentOrderId: stri
 };
 
 export const fetchOrders = async (): Promise<WorkshopOrder[]> => {
-    const { data: fullOrders, error: fullError } = await tenantFrom('ordens_servico')
-        .select(`
-            *,
-            itens_ordem (*),
-            itens_checklist (*),
-            order_documents (*)
-        `);
-
-    if (fullError) throw fullError;
-    return fullOrders.map(o => mapOrderFromDB(o, o.itens_ordem, o.itens_checklist));
+    const orders: WorkshopOrder[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await tenantFrom('ordens_servico')
+            .select(`*, itens_ordem (*), itens_checklist (*), order_documents (*)`)
+            .order('id', { ascending: true }).range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        for (const order of data || []) orders.push(mapOrderFromDB(order, order.itens_ordem, order.itens_checklist));
+        if (!data || data.length < pageSize) break;
+    }
+    return orders;
 };
 
 export const createOrder = async (order: WorkshopOrder): Promise<WorkshopOrder> => {
@@ -201,9 +202,17 @@ export const deleteOrderItem = async (itemId: string) => {
 };
 
 export const fetchHistory = async (): Promise<OrderHistory[]> => {
-    const { data, error } = await tenantFrom('historico_ordem').select('*').order('data_hora', { ascending: false });
-    if (error) throw error;
-    return data.map(mapHistoryFromDB);
+    const history: OrderHistory[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await tenantFrom('historico_ordem').select('*')
+            .order('data_hora', { ascending: false }).order('id', { ascending: false })
+            .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        for (const event of data || []) history.push(mapHistoryFromDB(event));
+        if (!data || data.length < pageSize) break;
+    }
+    return history;
 };
 
 export const addHistory = async (log: OrderHistory) => {
