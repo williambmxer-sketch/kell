@@ -140,8 +140,8 @@ const Clients: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">
-        <table className="mobile-responsive-table w-full min-w-[650px] text-left border-collapse">
+      <div className="client-list-panel flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">
+        <table className="client-list-table mobile-responsive-table w-full min-w-[650px] text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-primary">
             <tr className="text-[10px] uppercase tracking-widest font-bold text-slate-500 dark:text-dark-secondary border-b border-slate-200 dark:border-dark-border">
               <th scope="col" className="px-4 py-3">Cliente</th>
@@ -157,8 +157,8 @@ const Clients: React.FC = () => {
                 <tr key={client.id} className="hover:bg-slate-50 dark:hover:bg-dark-elevated/40 transition-colors">
                   <td data-label="Cliente" className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <span className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"><User size={18} /></span>
-                      <div>
+                      <span className="client-avatar shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"><User size={18} /></span>
+                      <div className="client-identity">
                         <p className="text-sm font-bold text-slate-900 dark:text-dark-text">{client.name}</p>
                         <p className="text-xs text-slate-500 dark:text-dark-secondary">#{client.id} {client.cpf ? ' · ' + client.cpf : ''}</p>
                       </div>
@@ -172,7 +172,7 @@ const Clients: React.FC = () => {
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-dark-secondary"><Car size={16} /> {count}</span>
                   </td>
                   <td data-label="Ações" className="px-4 py-3">
-                    <div className="flex justify-end items-center gap-1">
+                    <div className="client-row-actions flex justify-end items-center gap-1">
                       <button type="button" className={actionClass} title="Ver detalhes" aria-label={'Ver detalhes de ' + client.name} onClick={() => setDetailsId(client.id)}><Eye size={18} /></button>
                       <button type="button" className={actionClass} title="Editar cliente" aria-label={'Editar ' + client.name} onClick={() => { setEditingClient(client); setClientModalOpen(true); }}><Pencil size={17} /></button>
                       {view === 'active' && <button type="button" className={actionClass} title="Vincular veículo" aria-label={'Vincular veículo a ' + client.name} onClick={() => openVehicle(client.id)}><Link2 size={18} /></button>}

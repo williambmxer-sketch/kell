@@ -42,11 +42,11 @@ export default function MobileAgendaList({ date, today, slots, vehicles, clients
           const client = clients.find(c => c.id === vehicle?.clientId);
           const mechanic = mechanics.find(m => m.id === slot.order.mechanicId);
           return <button type="button" key={`${slot.order.id}-${key}`} onClick={() => onOpen(slot)} className="mobile-agenda-entry">
-            <span className="flex items-center justify-between gap-2 text-xs font-bold"><span className="flex items-center gap-1"><Clock size={14} />{formatAgendaTimeRange(slot.startMin, slot.duration)}</span>OS #{slot.order.id}</span>
-            <strong>{[vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado'}</strong>
-            <span className="text-xs opacity-75">{vehicle?.plate || 'Sem placa'} · {client?.name || 'Cliente não informado'}</span>
-            <span className="flex items-center gap-1 text-xs opacity-80"><UserRound size={14} />{mechanic?.name || 'Sem mecânico'}</span>
-            <span className="text-xs font-semibold">{STATUS_CONFIG[slot.order.status].label}{slot.isSpillover ? ' · Continuação' : ''}</span>
+            <span className="agenda-entry-top"><span className="agenda-entry-time"><Clock size={15} />{formatAgendaTimeRange(slot.startMin, slot.duration)}</span><span className="agenda-entry-number">OS #{slot.order.id}</span></span>
+            <strong className="agenda-entry-title">{[vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado'}</strong>
+            <span className="agenda-entry-meta">{vehicle?.plate || 'Sem placa'} · {client?.name || 'Cliente não informado'}</span>
+            <span className="agenda-entry-bottom"><span className="agenda-entry-mechanic"><UserRound size={15} />{mechanic?.name || 'Sem mecânico'}</span>
+              <span className="agenda-entry-status">{STATUS_CONFIG[slot.order.status].label}{slot.isSpillover ? ' · Continuação' : ''}</span></span>
           </button>;
         })}
       </section>;

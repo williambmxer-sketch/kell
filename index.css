@@ -672,7 +672,7 @@ html.dark .check-in-dialog .check-in-add-option:hover { background: #505050; }
   html.dark .mobile-today { color: #93c5fd; }
   .mobile-agenda-empty { display: grid; gap: .35rem; padding: 1.2rem; border: 1px dashed var(--scroll-thumb); border-radius: .9rem; text-align: center; }
   .mobile-agenda-empty span { font-size: .85rem; opacity: .7; }
-  .mobile-agenda-entry { border-left: 3px solid #628aab; }
+  .mobile-agenda-entry { border: 1px solid #dedede; }
   .agenda-open-order { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .65rem .85rem; border-radius: .65rem; background: #2563eb; color: white; font-size: .875rem; font-weight: 700; min-height: 44px; }
 
   .order-modal-overlay { padding: 0 !important; align-items: stretch !important; }
@@ -721,6 +721,56 @@ html.dark .check-in-dialog .check-in-add-option:hover { background: #505050; }
   .order-actions-footer > div:first-child .w-px { display: none; }
   .order-scheduling-footer button { font-size: .8rem; }
   .order-suboverlay > div { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+}
+
+@media (max-width: 767px) {
+  .client-list-panel {
+    flex: none; overflow: visible; background: transparent; border: 0;
+    border-radius: 0; box-shadow: none;
+  }
+  .client-list-table tbody { padding: 0; gap: .65rem; }
+  .client-list-table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem;
+    padding: .85rem; border: 1px solid #dedede; border-radius: .8rem; background: #fff;
+  }
+  .client-list-table tbody td { padding: 0 !important; }
+  .client-list-table tbody td::before { display: none; }
+  .client-list-table tbody td:first-child, .client-list-table tbody td[data-label="Ações"] { grid-column: 1 / -1; }
+  .client-list-table .client-avatar {
+    width: 34px; height: 34px; border-radius: .55rem; background: #f0f0f0; color: #525252;
+  }
+  .client-list-table .client-identity { min-width: 0; }
+  .client-list-table .client-identity p:first-child { font-size: .95rem; line-height: 1.35; }
+  .client-list-table .client-identity p:last-child { margin-top: .1rem; font-size: .75rem; }
+  .client-list-table td[data-label="Contato"], .client-list-table td[data-label="Frota"] {
+    align-self: start; padding-top: .2rem !important;
+  }
+  .client-list-table td[data-label="Contato"]::before, .client-list-table td[data-label="Frota"]::before {
+    display: block; font-size: .65rem; font-weight: 600; margin-bottom: .15rem;
+  }
+  .client-list-table td[data-label="Ações"] { border-top: 1px solid #e8e8e8; padding-top: .25rem !important; }
+  .client-list-table .client-row-actions { gap: .15rem; }
+  .client-list-table .client-row-actions button { min-width: 42px; min-height: 42px; }
+  html.dark .client-list-table tbody tr { background: rgb(var(--dark-card)); border-color: rgb(var(--dark-border-strong)); }
+  html.dark .client-list-table .client-avatar { background: rgb(var(--dark-elevated)); color: rgb(var(--dark-secondary)); }
+  html.dark .client-list-table td[data-label="Ações"] { border-color: rgb(var(--dark-border)); }
+
+  .mobile-agenda-day { gap: .65rem; }
+  .mobile-agenda-entry {
+    gap: .35rem; padding: .85rem; border: 1px solid #dedede; border-radius: .8rem;
+    background: #fff; box-shadow: none;
+  }
+  .agenda-entry-top, .agenda-entry-bottom { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .agenda-entry-time, .agenda-entry-mechanic { display: inline-flex; align-items: center; gap: .35rem; }
+  .agenda-entry-time { font-size: .875rem; font-weight: 700; }
+  .agenda-entry-number { font-size: .75rem; font-weight: 600; opacity: .7; }
+  .agenda-entry-title { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .agenda-entry-meta { font-size: .8rem; opacity: .75; overflow-wrap: anywhere; }
+  .agenda-entry-bottom { margin-top: .25rem; flex-wrap: wrap; }
+  .agenda-entry-mechanic { font-size: .75rem; opacity: .8; }
+  .agenda-entry-status { font-size: .7rem; font-weight: 650; padding: .25rem .45rem; border-radius: .4rem; background: #ececec; color: #404040; }
+  html.dark .mobile-agenda-entry { background: rgb(var(--dark-card)); border-color: rgb(var(--dark-border-strong)); }
+  html.dark .agenda-entry-status { background: rgb(var(--dark-elevated)); color: rgb(var(--dark-text)); }
 }
 
 /* Aviso de instalação */
