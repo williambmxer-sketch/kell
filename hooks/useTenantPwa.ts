@@ -3,11 +3,13 @@ import { toast } from 'sonner';
 import { WorkshopSettings } from '../types';
 import { tenantPath } from '../pwa/identity.mjs';
 import { prepareTenantPwa } from '../services/_tenantPwa';
+import { useCompanyFavicon } from './useCompanyFavicon';
 
 export const useTenantPwa = (tenantId: string | null, settings: WorkshopSettings | null) => {
     const [ready, setReady] = useState(false);
     const name = settings?.nome_oficina?.trim() || 'Oficina Master Pro';
     const logo = settings?.logo_url;
+    useCompanyFavicon(logo);
     const logoLoadFailed = settings?.logo_load_failed;
 
     useEffect(() => {

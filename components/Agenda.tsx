@@ -2,15 +2,17 @@
 import React, { useContext, useState, useMemo, useEffect } from 'react';
 import { WorkshopContext } from '../App';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
-import { ChevronLeft, ChevronRight, Clock, LayoutGrid, CalendarDays, User as UserIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, LayoutGrid, CalendarDays, CalendarRange, User as UserIcon } from 'lucide-react';
 import { OSStatus } from '../types';
 import { AgendaSlot } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
 import AgendaOrderDetails from './AgendaOrderDetails';
 import AgendaOrderTooltip from './AgendaOrderTooltip';
 import { scheduleSegments, workshopDateTime } from '../utils/mechanicScheduling';
+import AgendaMonthView from './AgendaMonthView';
+import { agendaDateKey } from '../utils/agendaMonth';
 
-type ViewMode = 'day' | 'week';
+type ViewMode = 'day' | 'week' | 'month';
 
 // Constants removed - now dynamic based on settings
 
@@ -92,6 +94,9 @@ const Agenda: React.FC = () => {
     const nextDate = new Date(currentDate);
     if (viewMode === 'day') {
       nextDate.setDate(currentDate.getDate() + amount);
+    } else if (viewMode === 'month') {
+      nextDate.setDate(1);
+      nextDate.setMonth(currentDate.getMonth() + amount);
     } else {
       // For week view, jump 7 days
       // The weekDays logic will handle aligning to Monday
@@ -175,8 +180,8 @@ const Agenda: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Mechanic Filter (Week View Only) */}
-          {viewMode === 'week' && (
+          {/* A visão diária já separa os mecânicos em linhas. */}
+          {viewMode !== 'day' && (
             <div className="flex items-center bg-white dark:bg-dark-primary border border-slate-300 dark:border-dark-border rounded-xl p-1 shadow-md mr-2 transition-colors">
               <div className="flex items-center gap-2 px-3 border-r border-slate-200 dark:border-dark-border">
                 <UserIcon className="w-3.5 h-3.5 text-slate-400" />
@@ -195,43 +200,47 @@ const Agenda: React.FC = () => {
             </div>
           )}
 
-          <div className="flex items-center bg-white dark:bg-dark-primary border border-slate-300 dark:border-dark-border rounded-xl p-1 shadow-md transition-colors">
+          <div className="flex h-11 items-center bg-white dark:bg-dark-primary border border-slate-300 dark:border-dark-border rounded-xl p-1 shadow-md transition-colors">
             <button
               onClick={() => setViewMode('day')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-black transition-all ${viewMode === 'day' ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-card'
+              className={`flex h-full items-center gap-2 px-4 rounded-lg text-xs font-black transition-all ${viewMode === 'day' ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-card'
                 }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" /> DIA
             </button>
             <button
               onClick={() => setViewMode('week')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-black transition-all ${viewMode === 'week' ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-card'
+              className={`flex h-full items-center gap-2 px-4 rounded-lg text-xs font-black transition-all ${viewMode === 'week' ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-card'
                 }`}
             >
-              <CalendarDays className="w-3.5 h-3.5" /> SEMANA
+              <CalendarRange className="w-3.5 h-3.5" /> SEMANA
+            </button>
+            <button onClick={() => setViewMode('month')}
+              className={`flex h-full items-center gap-2 px-4 rounded-lg text-xs font-black transition-all ${viewMode === 'month' ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-md' : 'text-slate-500 dark:text-dark-secondary hover:bg-slate-50 dark:hover:bg-dark-card'}`}>
+              <CalendarDays className="w-3.5 h-3.5" /> MÊS
             </button>
           </div>
 
-          <div className="flex items-center bg-white dark:bg-dark-primary border border-slate-300 dark:border-dark-border rounded-xl p-1 shadow-md transition-colors">
-            <button onClick={() => navigateDate(-1)} className="p-2 hover:bg-slate-100 dark:hover:bg-dark-card rounded-lg transition-colors text-slate-800 dark:text-dark-secondary hover:text-slate-900 dark:hover:text-white">
+          <div className="flex h-11 items-center bg-white dark:bg-dark-primary border border-slate-300 dark:border-dark-border rounded-xl p-1 shadow-md transition-colors">
+            <button aria-label="Período anterior" onClick={() => navigateDate(-1)} className="flex h-8 w-8 items-center justify-center hover:bg-slate-100 dark:hover:bg-dark-card rounded-lg transition-colors text-slate-800 dark:text-dark-secondary hover:text-slate-900 dark:hover:text-white">
               <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="px-4 flex flex-col items-center min-w-[140px]">
               <span className="text-[9px] font-black text-indigo-700 dark:text-indigo-400 uppercase tracking-widest leading-none mb-1">{monthYearLabel}</span>
               <span className="text-xs font-black text-slate-900 dark:text-dark-text uppercase">
-                {viewMode === 'day'
+                {viewMode === 'month' ? 'Calendário mensal' : viewMode === 'day'
                   ? currentDate.toLocaleDateString('pt-BR', { day: '2-digit', weekday: 'long' })
                   : weekDays.length > 0
                     ? `${weekDays[0].getDate()} - ${weekDays[weekDays.length - 1].getDate()} ${monthYearLabel.split(' ')[0]}`
                     : monthYearLabel}
               </span>
             </div>
-            <button onClick={() => navigateDate(1)} className="p-2 hover:bg-slate-100 dark:hover:bg-dark-card rounded-lg transition-colors text-slate-800 dark:text-dark-secondary hover:text-slate-900 dark:hover:text-white">
+            <button aria-label="Próximo período" onClick={() => navigateDate(1)} className="flex h-8 w-8 items-center justify-center hover:bg-slate-100 dark:hover:bg-dark-card rounded-lg transition-colors text-slate-800 dark:text-dark-secondary hover:text-slate-900 dark:hover:text-white">
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
 
-          <button onClick={goToToday} className="bg-slate-900 dark:bg-indigo-600 border border-slate-900 dark:border-indigo-600 px-5 py-2.5 rounded-xl text-xs font-black text-white hover:bg-slate-800 dark:hover:bg-indigo-500 transition-all shadow-md active:scale-95 uppercase tracking-widest">
+          <button onClick={goToToday} className="h-11 bg-slate-900 dark:bg-indigo-600 border border-slate-900 dark:border-indigo-600 px-5 rounded-xl text-xs font-black text-white hover:bg-slate-800 dark:hover:bg-indigo-500 transition-all shadow-md active:scale-95 uppercase tracking-widest">
             Hoje
           </button>
         </div>
@@ -240,7 +249,16 @@ const Agenda: React.FC = () => {
       <div className="flex-1 overflow-hidden bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col transition-colors">
         <div className="flex-1 overflow-auto bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col relative transition-colors">
           {/* VIEW MODE: DAY (Keep Table) */}
-          {viewMode === 'day' ? (
+          {viewMode === 'month' ? (
+            <AgendaMonthView date={currentDate} today={agendaDateKey(workshopToday())}
+              slots={processOrdersForView.filter(slot => mechanicFilter === 'all' || slot.order.mechanicId === mechanicFilter)}
+              describe={slot => {
+                const { vehicle, client, mechanic } = slotDetails(slot);
+                return { title: [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo',
+                  client: client?.name || 'Cliente não informado', mechanic: mechanic?.name || 'Sem mecânico' };
+              }}
+              onOpen={openSlot} onDay={day => { setCurrentDate(day); setViewMode('day'); }} />
+          ) : viewMode === 'day' ? (
             /* VIEW MODE: DAY (Horizontal / Gantt Style) */
             <div className="flex flex-col min-w-[1200px] bg-slate-50 dark:bg-dark-root/50 transition-colors">
               {/* Header: Hours */}

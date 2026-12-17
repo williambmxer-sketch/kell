@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Settings as SettingsIcon, LogOut, ChevronRight, PanelLeftOpen, PanelLeftClose, Building2, Sun, Moon } from 'lucide-react';
+import { Settings as SettingsIcon, LayoutDashboard, CalendarDays, UsersRound, ClipboardList, WalletCards, LogOut, ChevronRight, PanelLeftOpen, PanelLeftClose, Building2, Sun, Moon } from 'lucide-react';
 import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
@@ -8,12 +8,12 @@ import { useTenantSelection } from './TenantGate';
 import CompanyLogo from './CompanyLogo';
 
 const navItems = [
-  { to: '/dashboard', imgSrc: '/icon/kanban.png', label: 'Dashboard' },
-  { to: '/agenda', imgSrc: '/icon/agenda.png', label: 'Agenda' },
-  { to: '/clients', imgSrc: '/icon/clientes.png', label: 'Clientes' },
-  { to: '/inventory', imgSrc: '/icon/pecas e servicos.png', label: 'Cadastros' },
-  { to: '/finance', imgSrc: '/icon/financeiro.png', label: 'Financeiro' },
-  { to: '/settings', imgSrc: '/icon/configuracoes.png', label: 'Configurações' },
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/agenda', icon: CalendarDays, label: 'Agenda' },
+  { to: '/clients', icon: UsersRound, label: 'Clientes' },
+  { to: '/inventory', icon: ClipboardList, label: 'Cadastros' },
+  { to: '/finance', icon: WalletCards, label: 'Financeiro' },
+  { to: '/settings', icon: SettingsIcon, label: 'Configurações' },
 ];
 
 const Sidebar: React.FC = () => {
@@ -39,7 +39,7 @@ const Sidebar: React.FC = () => {
             <NavLink key={item.to} to={item.to} aria-label={item.label} title={isCollapsed ? item.label : undefined}
               className={({ isActive }) => 'sidebar-link' + (isActive ? ' is-active' : '')}>
               <span className="sidebar-icon-slot">
-                <img src={item.imgSrc} alt="" className={theme === 'dark' ? 'sidebar-icon-dark' : ''} />
+                <item.icon size={22} strokeWidth={1.8} aria-hidden="true" />
               </span>
               <span className="sidebar-label" aria-hidden={isCollapsed}>{item.label}</span>
               <ChevronRight className="sidebar-chevron sidebar-label" aria-hidden="true" />

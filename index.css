@@ -209,7 +209,7 @@ html.dark .sidebar-rail {
   justify-content: center;
 }
 .sidebar-brand-icon { height: 48px; }
-.sidebar-brand-icon img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+.sidebar-brand-icon img { width: 40px; height: 40px; object-fit: contain; object-position: center; }
 .sidebar-label {
   opacity: 1;
   visibility: visible;
@@ -250,8 +250,7 @@ html.dark .sidebar-company { color: #ededed; }
 .sidebar-link:hover, .sidebar-action:hover { background: var(--rail-hover); }
 .sidebar-link.is-active { background: var(--rail-active); border-color: var(--rail-border); }
 .sidebar-icon-slot { height: 46px; }
-.sidebar-icon-slot img { width: 28px; height: 28px; object-fit: contain; }
-.sidebar-icon-dark { filter: invert(1); opacity: .9; }
+.sidebar-link.is-active .sidebar-icon-slot { color: var(--foreground); }
 .sidebar-chevron { margin-left: auto; margin-right: 10px; width: 16px; flex-shrink: 0; opacity: 0; }
 .sidebar-link:hover .sidebar-chevron { opacity: .6; }
 .sidebar-footer {
