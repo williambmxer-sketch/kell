@@ -121,7 +121,7 @@ const GeneralSettings: React.FC = () => {
                 </h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                     {field('nome_oficina', 'Nome da oficina', { required: true })}
-                    {field('cnpj', 'CNPJ')}
+                    {field('cnpj', 'CPF / CNPJ')}
                     {field('telefone', 'Telefone / WhatsApp', { type: 'tel' })}
                     {field('email', 'E-mail de contato', { type: 'email' })}
                 </div>

@@ -27,6 +27,15 @@ export const signIn = async (email: string, password: string) => {
     return data;
 };
 
+export const signUp = async (email: string, password: string, workshopName: string) => {
+    const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { workshop_registration: { nome_oficina: workshopName.trim(), email } }, emailRedirectTo: window.location.origin + '/' }
+    });
+    if (error) throw error;
+    return data;
+};
+
 export const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;

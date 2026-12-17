@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migration = await readFile(new URL('../supabase/migrations/20261215205416_tenant_workspaces.sql', import.meta.url), 'utf8');
 const rollback = await readFile(new URL('../supabase/rollback/tenant_workspaces.sql', import.meta.url), 'utf8');
+const registration = await readFile(new URL('../supabase/migrations/20261217010902_self_service_tenant_registration.sql', import.meta.url), 'utf8');
+const personalDocuments = await readFile(new URL('../supabase/migrations/20261217011804_allow_personal_workshop_documents.sql', import.meta.url), 'utf8');
 const tables = ['cambios','clientes','configuracoes','fiscal_ncm','fiscal_operations',
   'fiscal_settings','fiscal_tax_rules','formas_pagamento','historico_ordem','itens_checklist',
   'itens_estoque','itens_ordem','marcas','notas_fiscais','ordens_servico','order_documents',
@@ -13,6 +15,8 @@ const kell = '10000000-0000-4000-8000-000000000001';
 const user1 = '11111111-1111-4111-8111-111111111111';
 const user2 = '22222222-2222-4222-8222-222222222222';
 const outsider = '33333333-3333-4333-8333-333333333333';
+const registrationDetails = { nome_oficina: 'Outra', cnpj: '12345678000190', telefone: '19999999999',
+  email: 'contato@exemplo.com', cep: '13400000', endereco: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'Piracicaba', estado: 'SP' };
 const fixture = `
   CREATE ROLE anon; CREATE ROLE authenticated;
   CREATE SCHEMA auth; GRANT USAGE ON SCHEMA auth TO anon, authenticated;
@@ -79,6 +83,8 @@ test('migração preserva dados, vínculos e isola oficinas e arquivos', async (
   const db = new PGlite();
   try {
     await db.exec(fixture);
+    await db.exec('ALTER TABLE auth.users ADD COLUMN email_confirmed_at timestamptz');
+    await db.exec('ALTER TABLE public.configuracoes ADD COLUMN cnpj text, ADD COLUMN telefone text, ADD COLUMN email text, ADD COLUMN cep text, ADD COLUMN endereco text, ADD COLUMN numero text, ADD COLUMN bairro text, ADD COLUMN cidade text, ADD COLUMN estado text');
     for (const table of tables) {
       await db.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;
         CREATE POLICY kell_members ON public.${table} FOR ALL TO authenticated USING (true) WITH CHECK (true)`);
@@ -93,6 +99,8 @@ test('migração preserva dados, vínculos e isola oficinas e arquivos', async (
     assert.deepEqual(await snapshot(), before);
     assert.equal((await rows(db, "SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND column_name='tenant_id'"))[0].n, 0);
     await db.exec(migration);
+    await db.exec(registration);
+    await db.exec(personalDocuments);
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM kell_security.tenant_members'))[0].n, 2);
     for (const user of [user1, user2]) {
       await asUser(db, user);
@@ -101,16 +109,26 @@ test('migração preserva dados, vínculos e isola oficinas e arquivos', async (
       assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM public.list_my_tenants()'))[0].n, 1);
     }
     await asUser(db, outsider);
+    await assert.rejects(() => db.query('SELECT public.create_my_tenant($1)', [registrationDetails]));
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM public.clientes'))[0].n, 0);
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM storage.objects'))[0].n, 0);
     await assert.rejects(() => db.query('SELECT public.allocate_tenant_record_id($1,$2)', [kell, 'clientes']));
     await asUser(db, '', 'anon');
+    await assert.rejects(() => db.query('SELECT public.create_my_tenant($1)', [registrationDetails]));
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM public.configuracoes'))[0].n, 0);
     await db.exec('RESET ROLE');
     await assert.rejects(() => db.query('SELECT kell_security.create_tenant($1,$2)', ['Outra', outsider]));
     // Simula a mudança de privacidade pelo serviço de Storage no banco de teste.
     await db.exec('UPDATE storage.buckets SET public = false');
-    const other = (await db.query('SELECT kell_security.create_tenant($1,$2) AS id', ['Outra', outsider])).rows[0].id;
+    await db.query('UPDATE auth.users SET email_confirmed_at = now() WHERE id = $1', [outsider]);
+    await asUser(db, outsider);
+    await assert.rejects(() => db.query('SELECT public.create_my_tenant($1)', [{ ...registrationDetails, nome_oficina: ' ' }]));
+    const personalDetails = { ...registrationDetails, cnpj: '40393002896' };
+    await assert.rejects(() => db.query('SELECT public.create_my_tenant($1)', [{ ...personalDetails, cnpj: '123' }]));
+    const other = (await db.query('SELECT public.create_my_tenant($1) AS id', [personalDetails])).rows[0].id;
+    assert.equal((await db.query('SELECT public.create_my_tenant($1) AS id', [registrationDetails])).rows[0].id, other);
+    const created = (await db.query('SELECT nome_oficina, cnpj, email, cidade, estado FROM public.configuracoes WHERE tenant_id = $1', [other])).rows[0];
+    assert.deepEqual(created, { nome_oficina: 'Outra', cnpj: personalDetails.cnpj, email: registrationDetails.email, cidade: 'Piracicaba', estado: 'SP' });
     await asUser(db, outsider);
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM public.clientes'))[0].n, 0);
     assert.equal((await rows(db, 'SELECT count(*)::int AS n FROM storage.objects'))[0].n, 0);

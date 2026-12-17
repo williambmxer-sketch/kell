@@ -1,5 +1,6 @@
 import { supabase } from './_client';
 import { requireTenantId } from './_tenantContext';
+import type { WorkshopRegistration } from '../utils/workshopRegistration';
 
 export type Tenant = { id: string; name: string; role: 'admin' | 'member' };
 
@@ -7,6 +8,13 @@ export const listMyTenants = async (): Promise<Tenant[]> => {
     const { data, error } = await supabase.rpc('list_my_tenants');
     if (error) throw error;
     return (data || []) as Tenant[];
+};
+
+export const createMyTenant = async (workshop: WorkshopRegistration): Promise<string> => {
+    const { data, error } = await supabase.rpc('create_my_tenant', { p_details: workshop });
+    if (error) throw error;
+    if (typeof data !== 'string') throw new Error('Não foi possível criar a oficina.');
+    return data;
 };
 
 // O banco aplica RLS em todas as operações. O filtro também limita as consultas

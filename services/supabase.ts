@@ -13,7 +13,7 @@
  *   _settings.ts  → Usuários, configurações, logo
  */
 
-export { supabase, getUserId, getSession, getNextId, mathRandomString, signIn, signOut, updatePassword } from './_client';
+export { supabase, getUserId, getSession, getNextId, mathRandomString, signIn, signUp, signOut, updatePassword } from './_client';
 export { fetchOrders, fetchVehicleVisits, fetchOrderCompletionDates, createOrder, updateOrder, deleteOrder, addOrderItem, updateOrderItem, deleteOrderItem, fetchHistory, addHistory, uploadDocument, deleteDocument } from './_orders';
 export { fetchClients, createClient, updateClient, deleteClient, fetchVehicles, createVehicle, updateVehicle, deleteVehicle } from './_clients';
 export { fetchInventory, createInventoryItem, updateInventoryItem, deleteInventoryItem, fetchServices, createService, updateService, deleteService, fetchGearboxes, createGearbox, updateGearbox, deleteGearbox } from './_inventory';
