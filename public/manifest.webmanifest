@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Kell Master",
-  "short_name": "Kell Master",
-  "description": "Gestão da oficina Kell",
+  "name": "Oficina Master Pro",
+  "short_name": "Oficina Master",
+  "description": "Gestão da oficina",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

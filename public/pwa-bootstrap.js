@@ -16,7 +16,16 @@
     link.rel = 'manifest';
     link.crossOrigin = 'anonymous';
     link.dataset.tenantPwa = 'true';
-    link.href = saved.manifestUrl;
+    // A hospedagem pode devolver o HTML da SPA no endereço da API.
+    // O manifesto estático mantém a instalação disponível nesse cenário.
+    link.dataset.tenantManifestRequest = saved.manifestUrl;
+    link.href = '/manifest.webmanifest';
     document.head.appendChild(link);
+    fetch(saved.manifestUrl, { headers: { Accept: 'application/manifest+json, application/json' } })
+      .then(async response => {
+        if (!response.ok || !/application\/(?:manifest\+json|json)/i.test(response.headers.get('content-type') || '')) return;
+        const manifest = await response.json();
+        if (manifest.id && manifest.start_url && Array.isArray(manifest.icons)) link.href = saved.manifestUrl;
+      }).catch(() => { /* mantém o manifesto estático */ });
   } catch { /* armazenamento local indisponível */ }
 })();

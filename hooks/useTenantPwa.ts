@@ -24,7 +24,7 @@ export const useTenantPwa = (tenantId: string | null, settings: WorkshopSettings
         prepare.then(manifestUrl => {
             if (!active) return;
             const current = document.querySelector<HTMLLinkElement>('link[data-tenant-pwa]');
-            if (window.location.pathname !== tenantPath(tenantId) || current?.getAttribute('href') !== manifestUrl) {
+            if (window.location.pathname !== tenantPath(tenantId) || current?.dataset.tenantManifestRequest !== manifestUrl) {
                 window.location.replace(tenantPath(tenantId) + window.location.search + window.location.hash);
                 return;
             }
