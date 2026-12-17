@@ -2,7 +2,8 @@ import React from 'react';
 import { CornerDownRight } from 'lucide-react';
 import { PRIORITY_CONFIG } from '../constants';
 import { OSStatus, type Client, type Mechanic, type Vehicle } from '../types';
-import { formatAgendaDuration, formatAgendaTimeRange, type AgendaSlot } from '../utils/agendaPresentation';
+import { formatAgendaDuration, formatAgendaTimeRange, type AgendaSlot, type AgendaSlotHover } from '../utils/agendaPresentation';
+import './AgendaEventCard.css';
 import './AgendaTimelineCard.css';
 
 const TIMELINE_STATUS_LABELS: Partial<Record<OSStatus, string>> = {
@@ -18,7 +19,7 @@ interface AgendaTimelineCardProps {
   compact?: boolean;
   position: React.CSSProperties;
   onOpen: (slot: AgendaSlot) => void;
-  onHover: (point: { x: number; y: number } | null) => void;
+  onHover: (hover: AgendaSlotHover | null) => void;
 }
 
 const AgendaTimelineCard: React.FC<AgendaTimelineCardProps> = ({ slot, vehicle, client, mechanic, compact, position, onOpen, onHover }) => {
@@ -43,16 +44,16 @@ const AgendaTimelineCard: React.FC<AgendaTimelineCardProps> = ({ slot, vehicle, 
     slot.isSpillover && 'Continuação do agendamento',
   ].filter(Boolean).join('. ');
 
-  const updateHover = (event: React.MouseEvent<HTMLButtonElement>) => onHover({ x: event.clientX, y: event.clientY });
+  const updateHover = (event: React.MouseEvent<HTMLButtonElement>) => onHover({ slot, x: event.clientX, y: event.clientY });
 
   return (
     <button type="button" className="agenda-timeline-event" style={position} aria-label={description} aria-haspopup="dialog"
       onClick={() => onOpen(slot)} onMouseEnter={updateHover} onMouseMove={updateHover} onMouseLeave={() => onHover(null)}>
-      <span className="agenda-timeline-card" data-status={order.status} data-compact={compact || undefined}
+      <span className="agenda-event-card agenda-timeline-card" data-status={order.status} data-compact={compact || undefined}
         data-continuation={slot.isSpillover || undefined}>
         <span className="agenda-timeline-card-reference">
-          <span className="agenda-timeline-card-number"><span className="agenda-timeline-os-prefix">OS </span>#{order.id}</span>
-          <span className="agenda-timeline-card-time">
+          <span className="agenda-event-number agenda-timeline-card-number"><span className="agenda-timeline-os-prefix">OS </span>#{order.id}</span>
+          <span className="agenda-event-time agenda-timeline-card-time">
             {slot.isSpillover && <span className="agenda-timeline-card-continuation" title="Continuação do agendamento">
               <CornerDownRight size={13} aria-hidden="true" />
             </span>}

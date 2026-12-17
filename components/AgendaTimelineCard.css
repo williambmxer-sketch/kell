@@ -13,13 +13,6 @@
 .agenda-timeline-event:focus-visible { outline: none; }
 
 .agenda-timeline-card {
-  --agenda-card-surface: #fff;
-  --agenda-card-border: #d0d0d0;
-  --agenda-card-divider: #e5e5e5;
-  --agenda-card-secondary: #595959;
-  --agenda-card-highlight: #214e78;
-  --agenda-card-number-bg: #e6eff8;
-  --agenda-card-time-color: #96500a;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -35,31 +28,12 @@
   min-width: 0;
   overflow: hidden;
   padding: 8px 11px;
-  border: 1px solid var(--agenda-card-border);
   border-radius: .5rem;
-  background: var(--agenda-card-surface);
-  color: var(--foreground);
   line-height: 1.25;
   box-shadow: 0 1px 2px #00000012;
 }
 
-.agenda-timeline-card[data-status="EXECUTION"] { --agenda-status-text: #803c12; --agenda-status-background: #fff0d7; }
-.agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: #175b46; --agenda-status-background: #e1f2e9; }
-.agenda-timeline-card[data-continuation] { border-style: dashed; }
-
-html.dark .agenda-timeline-card {
-  --agenda-card-surface: #292929;
-  --agenda-card-border: #555;
-  --agenda-card-divider: #454545;
-  --agenda-card-secondary: #c5c5c5;
-  --agenda-card-highlight: #b9d7f5;
-  --agenda-card-number-bg: #283d52;
-  --agenda-card-time-color: #ffc76e;
-}
-html.dark .agenda-timeline-card[data-status="EXECUTION"] { --agenda-status-text: #ffd09d; --agenda-status-background: #49321e; }
-html.dark .agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: #a2e6c3; --agenda-status-background: #243d32; }
-
-.agenda-timeline-event:hover .agenda-timeline-card { border-color: var(--agenda-card-secondary); }
+.agenda-timeline-event:hover .agenda-timeline-card { border-color: var(--agenda-card-tint); }
 .agenda-timeline-event:focus-visible .agenda-timeline-card { outline: 2px solid var(--agenda-card-highlight); outline-offset: -2px; }
 
 .agenda-timeline-card-meta {
@@ -81,10 +55,8 @@ html.dark .agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: 
   padding: 3px 6px;
   border-radius: .35rem;
   background: var(--agenda-card-number-bg);
-  color: var(--agenda-card-highlight);
   font-size: .8125rem;
   font-weight: 750;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -96,7 +68,7 @@ html.dark .agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: 
   white-space: nowrap;
   font-weight: 700;
 }
-.agenda-timeline-card-time { color: var(--agenda-card-time-color); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.agenda-timeline-card-time { font-size: .9375rem; }
 .agenda-timeline-card-duration { font-size: .75rem; font-weight: 500; color: var(--agenda-card-secondary); }
 .agenda-timeline-card-duration::before, .agenda-timeline-card-meta > span + span::before {
   content: '·';

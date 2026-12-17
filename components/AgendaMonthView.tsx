@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
-import type { AgendaSlot } from '../utils/agendaPresentation';
+import type { AgendaSlot, AgendaSlotHover } from '../utils/agendaPresentation';
 import { agendaMonthDays, agendaMinuteLabel, agendaMonthClosedColumns, agendaMonthColumns, agendaMonthWeekdays } from '../utils/agendaMonth';
+import './AgendaEventCard.css';
 
-export default function AgendaMonthView({ date, slots, today, hours, describe, onOpen, onDay }: {
+export default function AgendaMonthView({ date, slots, today, hours, describe, onOpen, onHover, onDay }: {
   date: Date; slots: AgendaSlot[]; today: string;
   hours?: Record<string, { ativo: boolean }>;
   describe: (slot: AgendaSlot) => { title: string; client: string; mechanic: string };
-  onOpen: (slot: AgendaSlot) => void; onDay: (date: Date) => void;
+  onOpen: (slot: AgendaSlot) => void;
+  onHover: (hover: AgendaSlotHover | null) => void;
+  onDay: (date: Date) => void;
 }) {
   const days = useMemo(() => agendaMonthDays(date), [date]);
   const closed = agendaMonthClosedColumns(hours);
@@ -45,20 +48,22 @@ export default function AgendaMonthView({ date, slots, today, hours, describe, o
             aria-label={`Agendamentos de ${day.toLocaleDateString('pt-BR')}`} tabIndex={events.length ? 0 : undefined}>
             {events.map(slot => {
               const info = describe(slot);
-              return <button key={slot.order.id} type="button" onClick={() => onOpen(slot)}
-                title={`OS #${slot.order.id} · ${info.title} · ${info.client} · ${info.mechanic}`}
+              const updateHover = (event: React.MouseEvent<HTMLButtonElement>) => onHover({ slot, x: event.clientX, y: event.clientY });
+              return <button key={slot.order.id} type="button" onClick={() => onOpen(slot)} aria-haspopup="dialog"
+                onMouseEnter={updateHover} onMouseMove={updateHover} onMouseLeave={() => onHover(null)}
                 aria-label={`${agendaMinuteLabel(slot.startMin)} · OS #${slot.order.id} · ${info.title} · ${info.client} · ${info.mechanic}`}
-                className="block w-full rounded border border-slate-300 dark:border-dark-border-strong bg-slate-50 dark:bg-dark-card px-1.5 py-0.5 text-left leading-tight hover:border-indigo-400 dark:hover:border-indigo-400 focus-visible:outline focus-visible:outline-2">
+                className="agenda-event-card block w-full rounded px-1.5 py-0.5 text-left leading-tight"
+                data-status={slot.order.status} data-continuation={slot.isSpillover || undefined}>
                 {isClosed ? <>
-                  <span className="block truncate text-[10px] font-bold text-indigo-700 dark:text-indigo-300">{agendaMinuteLabel(slot.startMin)}</span>
-                  <span className="block truncate text-[10px] text-slate-500 dark:text-dark-muted">#{slot.order.id}</span>
+                  <span className="agenda-event-time block truncate text-[10px] font-bold">{agendaMinuteLabel(slot.startMin)}</span>
+                  <span className="agenda-event-number block truncate text-[10px] font-semibold">#{slot.order.id}</span>
                 </> : <>
                 <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="shrink-0 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">{agendaMinuteLabel(slot.startMin)}{slot.isSpillover ? ' ↪' : ''}</span>
-                  <span className="truncate text-[10px] text-slate-500 dark:text-dark-muted">OS #{slot.order.id}</span>
+                  <span className="agenda-event-time shrink-0 text-[10px] font-bold">{agendaMinuteLabel(slot.startMin)}{slot.isSpillover ? ' ↪' : ''}</span>
+                  <span className="agenda-event-number truncate text-[10px] font-semibold">OS #{slot.order.id}</span>
                 </span>
-                <span className="block truncate text-[11px] font-semibold text-slate-900 dark:text-dark-text">{info.title}</span>
-                <span className="block truncate text-[10px] text-slate-600 dark:text-dark-secondary">{info.client} · {info.mechanic}</span>
+                <span className="block truncate text-[11px] font-semibold">{info.title}</span>
+                <span className="agenda-event-secondary block truncate text-[10px]">{info.client} · {info.mechanic}</span>
                 </>}
               </button>;
             })}

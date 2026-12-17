@@ -8,6 +8,12 @@ export interface AgendaSlot {
   isSpillover: boolean;
 }
 
+export interface AgendaSlotHover {
+  slot: AgendaSlot;
+  x: number;
+  y: number;
+}
+
 export const formatAgendaDate = (date: string): string => {
   const [year, month, day] = date.split('-').map(Number);
   if (!year || !month || !day) return 'Data não informada';

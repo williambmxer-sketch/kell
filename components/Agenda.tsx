@@ -3,7 +3,7 @@ import React, { useContext, useState, useMemo, useEffect } from 'react';
 import { WorkshopContext } from '../App';
 import { ChevronLeft, ChevronRight, LayoutGrid, CalendarDays, CalendarRange, User as UserIcon } from 'lucide-react';
 import { OSStatus } from '../types';
-import type { AgendaSlot } from '../utils/agendaPresentation';
+import type { AgendaSlot, AgendaSlotHover } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
 import AgendaOrderDetails from './AgendaOrderDetails';
 import AgendaOrderTooltip from './AgendaOrderTooltip';
@@ -75,7 +75,9 @@ const Agenda: React.FC = () => {
   const activeMechanics = useMemo(() => mechanics.filter(mechanic => mechanic.active), [mechanics]);
   const [viewOnlySlot, setViewOnlySlot] = useState<AgendaSlot | null>(null);
   const [mobileOrderId, setMobileOrderId] = useState<string | null>(null);
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; slot: AgendaSlot } | null>(null);
+  const [tooltip, setTooltip] = useState<AgendaSlotHover | null>(null);
+
+  useEffect(() => { setTooltip(null); }, [currentDate, viewMode, mechanicFilter, mobile]);
 
   useEffect(() => {
     if (mechanicFilter !== 'all' && !activeMechanics.some(mechanic => mechanic.id === mechanicFilter)) {
@@ -100,7 +102,7 @@ const Agenda: React.FC = () => {
 
   const renderTimelineCard = (slot: AgendaSlot, position: React.CSSProperties, compact?: boolean) => (
     <AgendaTimelineCard key={slot.order.id} slot={slot} {...slotDetails(slot)} compact={compact} position={position}
-      onOpen={openSlot} onHover={point => setTooltip(point ? { ...point, slot } : null)} />
+      onOpen={openSlot} onHover={setTooltip} />
   );
   const navigateDate = (amount: number) => {
     const nextDate = new Date(currentDate);
@@ -267,7 +269,8 @@ const Agenda: React.FC = () => {
         </div>
       </header>
 
-      <div className="flex-1 overflow-hidden bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col transition-colors">
+      <div className="flex-1 overflow-hidden bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col transition-colors"
+        onScrollCapture={() => setTooltip(null)}>
         <div className="flex-1 overflow-auto bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col relative transition-colors">
           {/* VIEW MODE: DAY (Keep Table) */}
           {viewMode === 'month' ? (
@@ -278,7 +281,7 @@ const Agenda: React.FC = () => {
                 return { title: [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo',
                   client: client?.name || 'Cliente não informado', mechanic: mechanic?.name || 'Sem mecânico' };
               }}
-              onOpen={openSlot} onDay={day => { setCurrentDate(day); setViewMode('day'); }} />
+              onOpen={openSlot} onHover={setTooltip} onDay={day => { setCurrentDate(day); setViewMode('day'); }} />
           ) : viewMode === 'day' ? (
             /* VIEW MODE: DAY (Horizontal / Gantt Style) */
             <div className="flex flex-col min-w-[1200px] bg-slate-50 dark:bg-dark-root/50 transition-colors">

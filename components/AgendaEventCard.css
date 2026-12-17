@@ -1,0 +1,55 @@
+.agenda-event-card {
+  --agenda-card-base: #fff;
+  --agenda-card-tint: #3c76ab;
+  --agenda-card-surface: color-mix(in srgb, var(--agenda-card-tint) 12%, var(--agenda-card-base));
+  --agenda-card-border: color-mix(in srgb, var(--agenda-card-tint) 38%, var(--agenda-card-base));
+  --agenda-card-divider: color-mix(in srgb, var(--agenda-card-tint) 24%, var(--agenda-card-base));
+  --agenda-card-secondary: #525861;
+  --agenda-card-highlight: #214e78;
+  --agenda-card-number-bg: #dce9f6;
+  --agenda-card-time-color: #96500a;
+  border: 1px solid var(--agenda-card-border);
+  background-color: var(--agenda-card-surface);
+  color: var(--foreground);
+}
+
+.agenda-event-card[data-status="EXECUTION"] {
+  --agenda-card-tint: #c17a25;
+  --agenda-status-text: #803c12;
+  --agenda-status-background: #f8e4c5;
+}
+
+.agenda-event-card[data-status="FINISHED"] {
+  --agenda-card-tint: #498765;
+  --agenda-status-text: #175b46;
+  --agenda-status-background: #dceee3;
+}
+
+html.dark .agenda-event-card {
+  --agenda-card-base: #232323;
+  --agenda-card-tint: #739ec8;
+  --agenda-card-secondary: #c5c5c5;
+  --agenda-card-highlight: #b9d7f5;
+  --agenda-card-number-bg: #2b4258;
+  --agenda-card-time-color: #ffc76e;
+}
+
+html.dark .agenda-event-card[data-status="EXECUTION"] {
+  --agenda-card-tint: #c88c49;
+  --agenda-status-text: #ffd09d;
+  --agenda-status-background: #49321e;
+}
+
+html.dark .agenda-event-card[data-status="FINISHED"] {
+  --agenda-card-tint: #6ea587;
+  --agenda-status-text: #a2e6c3;
+  --agenda-status-background: #243d32;
+}
+
+.agenda-event-card[data-continuation] { border-style: dashed; }
+.agenda-event-card:hover { border-color: var(--agenda-card-tint); }
+.agenda-event-card:focus-visible { outline: 2px solid var(--agenda-card-highlight); outline-offset: -2px; }
+
+.agenda-event-time { color: var(--agenda-card-time-color); font-variant-numeric: tabular-nums; }
+.agenda-event-number { color: var(--agenda-card-highlight); font-variant-numeric: tabular-nums; }
+.agenda-event-secondary { color: var(--agenda-card-secondary); }
