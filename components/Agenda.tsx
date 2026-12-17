@@ -1,16 +1,15 @@
 
 import React, { useContext, useState, useMemo, useEffect } from 'react';
 import { WorkshopContext } from '../App';
-import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
 import { ChevronLeft, ChevronRight, LayoutGrid, CalendarDays, CalendarRange, User as UserIcon } from 'lucide-react';
 import { OSStatus } from '../types';
-import { AgendaSlot } from '../utils/agendaPresentation';
+import type { AgendaSlot } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
 import AgendaOrderDetails from './AgendaOrderDetails';
 import AgendaOrderTooltip from './AgendaOrderTooltip';
 import { scheduleSegments, workshopDateTime } from '../utils/mechanicScheduling';
 import AgendaMonthView from './AgendaMonthView';
-import AgendaWeekCard from './AgendaWeekCard';
+import AgendaTimelineCard from './AgendaTimelineCard';
 import { agendaDateKey } from '../utils/agendaMonth';
 import { useMobileLayout } from '../hooks/useMobileLayout';
 import MobileAgendaList from './MobileAgendaList';
@@ -99,9 +98,10 @@ const Agenda: React.FC = () => {
     };
   };
 
-
-
-
+  const renderTimelineCard = (slot: AgendaSlot, position: React.CSSProperties, compact?: boolean) => (
+    <AgendaTimelineCard key={slot.order.id} slot={slot} {...slotDetails(slot)} compact={compact} position={position}
+      onOpen={openSlot} onHover={point => setTooltip(point ? { ...point, slot } : null)} />
+  );
   const navigateDate = (amount: number) => {
     const nextDate = new Date(currentDate);
     if (viewMode === 'day') {
@@ -164,10 +164,6 @@ const Agenda: React.FC = () => {
       date.getFullYear() === today.getFullYear();
   };
 
-  // --- Layout Algorithm ---
-
-  type OrderSegment = AgendaSlot;
-
   const processOrdersForView = useMemo(() => {
     const segments: AgendaSlot[] = [];
     orders.forEach(order => {
@@ -192,6 +188,9 @@ const Agenda: React.FC = () => {
     {mobileOrderId && orders.find(order => order.id === mobileOrderId) && <OSDetailsModal
       order={orders.find(order => order.id === mobileOrderId)!} onClose={() => setMobileOrderId(null)} />}
   </>;
+
+  const currentDayKey = agendaDateKey(currentDate);
+  const dailySlots = viewMode === 'day' ? processOrdersForView.filter(slot => slot.date === currentDayKey) : [];
 
   return (
     <div className="flex-1 flex flex-col p-6 overflow-hidden bg-slate-100/80 dark:bg-dark-root/50 transition-colors duration-300">
@@ -301,7 +300,7 @@ const Agenda: React.FC = () => {
               {/* Rows: Mechanics */}
               <div className="flex-1 overflow-y-auto custom-scrollbar">
                 {activeMechanics.map((mechanic) => (
-                  <div key={mechanic.id} className="flex border-b border-slate-200 dark:border-dark-border bg-white dark:bg-dark-primary hover:bg-slate-50 dark:hover:bg-dark-card/80 transition-colors h-24 group">
+                  <div key={mechanic.id} className="flex border-b border-slate-200 dark:border-dark-border bg-white dark:bg-dark-primary hover:bg-slate-50 dark:hover:bg-dark-card/80 transition-colors h-[124px] group">
                     {/* Mechanic Info Column (Sticky Left) */}
                     <div className="w-[148px] shrink-0 sticky left-0 z-20 bg-white dark:bg-dark-primary border-r border-slate-300 dark:border-dark-border px-2 flex items-center gap-2 group-hover:bg-slate-50 dark:group-hover:bg-dark-card/50 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] transition-colors">
                       <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} className="w-8 h-8" />
@@ -321,91 +320,15 @@ const Agenda: React.FC = () => {
                       </div>
 
                       {/* Events */}
-                      {(() => {
-                        const year = currentDate.getFullYear();
-                        const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-                        const dayStr = String(currentDate.getDate()).padStart(2, '0');
-                        const dateKey = `${year}-${month}-${dayStr}`;
-
-                        const mechanicSegments = processOrdersForView.filter(seg =>
-                          seg.order.mechanicId === mechanic.id &&
-                          seg.date === dateKey
-                        );
-
-                        return mechanicSegments.map((segment, idx) => {
-                          const activeOrder = segment.order;
-
-                          // Calculate Position and Width relative to businessStartHour
-                          // Business hours start at businessStartHour
-                          const startOffset = segment.startMin - (businessStartHour * 60);
-                          const totalDayMinutes = businessDayMinutes;
-
-
-                          const leftPercent = (Math.max(0, startOffset) / totalDayMinutes) * 100;
-                          const widthPercent = (segment.duration / totalDayMinutes) * 100;
-
-                          const vehicle = vehicles.find(v => v.id === activeOrder.vehicleId);
-                          const client = vehicle ? clients.find(c => c.id === vehicle.clientId) : null;
-                          const priorityStyle = PRIORITY_CONFIG[activeOrder.priority];
-
-                          // Text Label Time Range
-                          const endMin = segment.startMin + segment.duration;
-                          const startH = Math.floor(segment.startMin / 60);
-                          const startM = Math.floor(segment.startMin % 60);
-                          const endH = Math.floor(endMin / 60);
-                          const endM = Math.floor(endMin % 60);
-                          const timeRange = `${startH.toString().padStart(2, '0')}:${startM.toString().padStart(2, '0')} - ${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
-
-                          const isFinished = activeOrder.status === OSStatus.FINISHED;
-                          const cardBg = isFinished ? 'bg-slate-100 dark:bg-dark-primary' : 'bg-white dark:bg-dark-card';
-                          const cardBorder = 'border-slate-300 dark:border-dark-border-strong';
-
-
-                          // Helper to format status (remove "Em " for brevity)
-                          const statusLabel = STATUS_CONFIG[activeOrder.status].label.replace(/^Em\s+/, '');
-
-                          return (
-                            <div
-                              key={`${activeOrder.id}-${idx}`}
-                              role="button" tabIndex={0} aria-label={`Abrir detalhes da OS ${activeOrder.id}`}
-                              onClick={() => openSlot(segment)}
-                              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openSlot(segment); } }}
-                              onMouseEnter={(e) => setTooltip({
-                                x: e.clientX,
-                                y: e.clientY,
-                                slot: segment
-                              })}
-                              onMouseMove={(e) => setTooltip(prev => prev ? { ...prev, x: e.clientX, y: e.clientY } : null)}
-                              onMouseLeave={() => setTooltip(null)}
-                              style={{
-                                left: `${leftPercent}%`,
-                                width: `${widthPercent}%`,
-                                top: '8px',
-                                height: 'calc(100% - 16px)'
-                              }}
-                              className={`absolute z-10 rounded-lg shadow-md border-[2px] cursor-pointer hover:shadow-xl hover:scale-[1.02] hover:z-20 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500 transition-all overflow-hidden flex flex-col justify-center px-2 ${cardBg} ${cardBorder} ${segment.isSpillover ? 'border-dashed' : ''}`}
-                            >
-                              <div className="flex flex-col gap-0.5 min-w-0">
-                                <div className="flex items-center justify-between gap-1 mb-0.5">
-                                  <span title={priorityStyle.label} className={`font-extrabold text-[10px] truncate px-1 rounded border ${priorityStyle.bg} ${priorityStyle.color} ${priorityStyle.border}`}>
-                                    {segment.isSpillover && <span className="text-indigo-600 dark:text-indigo-400 mr-1">↪</span>}
-                                    OS #{activeOrder.id}
-                                  </span>
-                                  <span className={`text-[8px] font-black uppercase tracking-wider px-1 rounded border ${isFinished ? 'bg-slate-300 dark:bg-dark-border-strong border-slate-400 dark:border-dark-border-strong text-slate-600 dark:text-dark-text' : 'bg-white/50 dark:bg-black/20 border-black/5 text-slate-700 dark:text-dark-text'}`}>
-                                    {statusLabel.split(' ')[0]}
-                                  </span>
-                                </div>
-                                <div className="flex flex-col gap-0.5">
-                                  <span className="text-[9px] font-black text-slate-800 dark:text-dark-text uppercase truncate leading-none mb-0.5">{vehicle?.model}</span>
-                                  <span className="text-[9px] font-bold text-slate-600 dark:text-dark-secondary truncate leading-none">CLIENTE: <span className="text-slate-800 dark:text-dark-text">{client?.name.split(' ')[0]}</span></span>
-                                  <span className="text-[9px] font-bold text-slate-600 dark:text-dark-secondary truncate leading-none">MECÂNICO: <span className="text-slate-800 dark:text-dark-text">{mechanics.find(m => m.id === activeOrder.mechanicId)?.name.split(' ')[0] || 'N/A'}</span></span>
-                                  <span className="text-[9px] font-bold text-slate-500 dark:text-dark-muted truncate leading-none mt-0.5">{timeRange}</span>
-                                </div>
-                              </div>
-                            </div>
-                          )
-                        });
-                      })()}
+                      {dailySlots.filter(slot => slot.order.mechanicId === mechanic.id).map(slot => {
+                        const startOffset = Math.max(0, slot.startMin - businessStartHour * 60);
+                        return renderTimelineCard(slot, {
+                          left: `${(startOffset / businessDayMinutes) * 100}%`,
+                          width: `${(slot.duration / businessDayMinutes) * 100}%`,
+                          top: 0,
+                          height: '100%',
+                        }, true);
+                      })}
                     </div>
                   </div>
                 ))}
@@ -603,17 +526,12 @@ const Agenda: React.FC = () => {
 
 
                         {/* Events */}
-                        {placedEvents.map(event => (
-                          <AgendaWeekCard key={event.order.id} slot={event} {...slotDetails(event)}
-                            position={{
-                              left: `${event.leftPct}%`,
-                              width: `${event.widthPct}%`,
-                              top: `${event.laneIndex * laneHeight}%`,
-                              height: `${laneHeight}%`,
-                            }}
-                            onOpen={openSlot}
-                            onHover={point => setTooltip(point ? { ...point, slot: event } : null)} />
-                        ))}
+                        {placedEvents.map(event => renderTimelineCard(event, {
+                          left: `${event.leftPct}%`,
+                          width: `${event.widthPct}%`,
+                          top: `${event.laneIndex * laneHeight}%`,
+                          height: `${laneHeight}%`,
+                        }))}
                       </div>
                     </div>
                   );

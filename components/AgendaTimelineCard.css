@@ -1,0 +1,250 @@
+.agenda-timeline-event {
+  position: absolute;
+  z-index: 10;
+  display: block;
+  box-sizing: border-box;
+  padding: 2px;
+  text-align: left;
+  container: agenda-timeline-event / inline-size;
+}
+
+.agenda-timeline-event:hover,
+.agenda-timeline-event:focus-visible { z-index: 15; }
+.agenda-timeline-event:focus-visible { outline: none; }
+
+.agenda-timeline-card {
+  --agenda-card-surface: #fff;
+  --agenda-card-border: #d0d0d0;
+  --agenda-card-divider: #e5e5e5;
+  --agenda-card-secondary: #595959;
+  --agenda-card-highlight: #214e78;
+  --agenda-card-number-bg: #e6eff8;
+  --agenda-card-time-color: #96500a;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'reference status'
+    'vehicle vehicle'
+    'meta meta'
+    'people people';
+  align-content: start;
+  align-items: center;
+  gap: 5px 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 11px;
+  border: 1px solid var(--agenda-card-border);
+  border-radius: .5rem;
+  background: var(--agenda-card-surface);
+  color: var(--foreground);
+  line-height: 1.25;
+  box-shadow: 0 1px 2px #00000012;
+}
+
+.agenda-timeline-card[data-status="EXECUTION"] { --agenda-status-text: #803c12; --agenda-status-background: #fff0d7; }
+.agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: #175b46; --agenda-status-background: #e1f2e9; }
+.agenda-timeline-card[data-continuation] { border-style: dashed; }
+
+html.dark .agenda-timeline-card {
+  --agenda-card-surface: #292929;
+  --agenda-card-border: #555;
+  --agenda-card-divider: #454545;
+  --agenda-card-secondary: #c5c5c5;
+  --agenda-card-highlight: #b9d7f5;
+  --agenda-card-number-bg: #283d52;
+  --agenda-card-time-color: #ffc76e;
+}
+html.dark .agenda-timeline-card[data-status="EXECUTION"] { --agenda-status-text: #ffd09d; --agenda-status-background: #49321e; }
+html.dark .agenda-timeline-card[data-status="FINISHED"] { --agenda-status-text: #a2e6c3; --agenda-status-background: #243d32; }
+
+.agenda-timeline-event:hover .agenda-timeline-card { border-color: var(--agenda-card-secondary); }
+.agenda-timeline-event:focus-visible .agenda-timeline-card { outline: 2px solid var(--agenda-card-highlight); outline-offset: -2px; }
+
+.agenda-timeline-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agenda-timeline-card-reference {
+  grid-area: reference;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+.agenda-timeline-card-number {
+  padding: 3px 6px;
+  border-radius: .35rem;
+  background: var(--agenda-card-number-bg);
+  color: var(--agenda-card-highlight);
+  font-size: .8125rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agenda-timeline-card-time,
+.agenda-timeline-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.agenda-timeline-card-time { color: var(--agenda-card-time-color); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.agenda-timeline-card-duration { font-size: .75rem; font-weight: 500; color: var(--agenda-card-secondary); }
+.agenda-timeline-card-duration::before, .agenda-timeline-card-meta > span + span::before {
+  content: '·';
+  margin-inline-end: 6px;
+  color: var(--agenda-card-secondary);
+}
+.agenda-timeline-card-status {
+  grid-area: status;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: .375rem;
+  color: var(--agenda-status-text);
+  background: var(--agenda-status-background);
+  font-size: .75rem;
+}
+.agenda-timeline-card-status::before {
+  content: '';
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.agenda-timeline-card-vehicle { grid-area: vehicle; min-width: 0; font-size: 1rem; font-weight: 750; line-height: 1.2; }
+.agenda-timeline-card-vehicle > span,
+.agenda-timeline-card-status > span,
+.agenda-timeline-card-priority,
+.agenda-timeline-person-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-timeline-vehicle-name { display: block; }
+.agenda-timeline-vehicle-model, .agenda-timeline-priority-short { display: none; }
+
+.agenda-timeline-card-meta { grid-area: meta; font-size: .75rem; white-space: nowrap; color: var(--agenda-card-secondary); }
+.agenda-timeline-card-plate { font-family: ui-monospace, monospace; font-weight: 600; }
+.agenda-timeline-card-priority { font-weight: 650; }
+
+.agenda-timeline-card-people {
+  grid-area: people;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin-block-start: 2px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--agenda-card-divider);
+}
+.agenda-timeline-card-person {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.agenda-timeline-person-label { color: var(--agenda-card-secondary); font-size: .6875rem; }
+.agenda-timeline-person-name { font-size: .8125rem; font-weight: 650; }
+
+.agenda-timeline-card[data-compact] { padding-block: 5px; row-gap: 3px; }
+.agenda-timeline-card[data-compact] .agenda-timeline-card-people { margin-block-start: 0; padding-block-start: 3px; row-gap: 2px; }
+
+@container agenda-timeline-event (min-width: 331px) and (max-width: 412px) {
+  .agenda-timeline-card:has(.agenda-timeline-card-status) .agenda-timeline-card-duration { display: none; }
+}
+
+@container agenda-timeline-event (max-width: 290px) {
+  .agenda-timeline-card-people { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .agenda-timeline-card-person { grid-template-columns: 3.5rem minmax(0, 1fr); align-items: baseline; gap: 6px; }
+}
+
+@container agenda-timeline-event (max-width: 330px) {
+  .agenda-timeline-card {
+    grid-template-areas:
+      'reference reference'
+      'vehicle vehicle'
+      'meta status'
+      'people people';
+    padding: 7px 9px;
+    gap: 4px 6px;
+  }
+  .agenda-timeline-card-status { padding: 2px 6px; }
+  .agenda-timeline-card-people { margin-block-start: 0; gap: 2px 12px; }
+  .agenda-timeline-card:has(.agenda-timeline-card-status) .agenda-timeline-priority-label { display: none; }
+  .agenda-timeline-card:has(.agenda-timeline-card-status) .agenda-timeline-priority-short { display: inline; }
+}
+
+@container agenda-timeline-event (max-width: 235px) {
+  .agenda-timeline-card { padding: 7px 8px; gap: 4px; }
+  .agenda-timeline-card-time { font-size: .8125rem; }
+  .agenda-timeline-card-number { font-size: .75rem; padding: 2px 5px; }
+  .agenda-timeline-card-status { padding: 2px 5px; }
+  .agenda-timeline-card-status::before, .agenda-timeline-priority-label { display: none; }
+  .agenda-timeline-priority-short { display: inline; }
+  .agenda-timeline-card-vehicle { font-size: .9375rem; }
+  .agenda-timeline-card-meta { font-size: .6875rem; }
+  .agenda-timeline-card-people { gap: 2px; margin-block-start: 0; }
+  .agenda-timeline-person-name { font-size: .75rem; }
+}
+
+@container agenda-timeline-event (max-width: 300px) {
+  .agenda-timeline-card-duration { display: none; }
+}
+
+@container agenda-timeline-event (max-width: 156px) {
+  .agenda-timeline-card { padding: 5px 6px; gap: 3px 5px; }
+  .agenda-timeline-card-priority, .agenda-timeline-vehicle-name { display: none; }
+  .agenda-timeline-vehicle-model { display: block; }
+  .agenda-timeline-card-time { font-size: .75rem; }
+  .agenda-timeline-card-people { padding-block-start: 3px; }
+  .agenda-timeline-card[data-compact] :is(.agenda-timeline-card-mechanic, .agenda-timeline-person-label) { display: none; }
+  .agenda-timeline-card[data-compact] .agenda-timeline-card-person { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container agenda-timeline-event (min-width: 101px) and (max-width: 144px) {
+  .agenda-timeline-card[data-compact]:has(.agenda-timeline-card-status) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'reference' 'vehicle' 'status' 'people';
+  }
+  .agenda-timeline-card[data-compact]:has(.agenda-timeline-card-status) .agenda-timeline-card-meta { display: none; }
+  .agenda-timeline-card[data-compact] .agenda-timeline-card-status { justify-self: start; }
+}
+
+@container agenda-timeline-event (max-width: 100px) {
+  .agenda-timeline-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'reference' 'vehicle' 'status' 'people';
+  }
+  .agenda-timeline-card-meta, .agenda-timeline-card-continuation { display: none; }
+  .agenda-timeline-card-time { white-space: normal; }
+  .agenda-timeline-card-status { justify-self: start; }
+  .agenda-timeline-card[data-compact] .agenda-timeline-card-status { padding-inline: 4px; font-size: .6875rem; }
+  .agenda-timeline-card-person { grid-template-columns: minmax(0, 1fr); }
+  .agenda-timeline-person-label { display: none; }
+}
+
+@container agenda-timeline-event (max-width: 80px) {
+  .agenda-timeline-card { padding-inline: 4px; }
+  .agenda-timeline-card-time { font-size: .75rem; }
+  .agenda-timeline-card-status { font-size: .6875rem; }
+  .agenda-timeline-card-people { display: none; }
+}
+
+@container agenda-timeline-event (max-width: 63px) {
+  .agenda-timeline-card-status > span, .agenda-timeline-os-prefix { display: none; }
+  .agenda-timeline-card-status::before { display: block; }
+}
+
+@container agenda-timeline-event (max-width: 40px) {
+  .agenda-timeline-card { grid-template-areas: 'reference' 'status'; justify-items: center; padding-inline: 1px; }
+  .agenda-timeline-card-reference { flex-flow: column nowrap; }
+  .agenda-timeline-card-time, .agenda-timeline-card-number { writing-mode: vertical-rl; font-size: .6875rem; white-space: nowrap; }
+  .agenda-timeline-card-number { padding: 3px 2px; }
+  .agenda-timeline-card-vehicle { display: none; }
+  .agenda-timeline-card-status { justify-self: center; padding-inline: 1px; }
+}
