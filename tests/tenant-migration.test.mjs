@@ -7,6 +7,7 @@ const migration = await readFile(new URL('../supabase/migrations/20261215205416_
 const rollback = await readFile(new URL('../supabase/rollback/tenant_workspaces.sql', import.meta.url), 'utf8');
 const registration = await readFile(new URL('../supabase/migrations/20261217010902_self_service_tenant_registration.sql', import.meta.url), 'utf8');
 const personalDocuments = await readFile(new URL('../supabase/migrations/20261217011804_allow_personal_workshop_documents.sql', import.meta.url), 'utf8');
+const scopedNumbers = await readFile(new URL('../supabase/migrations/20261217115526_tenant_scoped_record_numbers.sql', import.meta.url), 'utf8');
 const tables = ['cambios','clientes','configuracoes','fiscal_ncm','fiscal_operations',
   'fiscal_settings','fiscal_tax_rules','formas_pagamento','historico_ordem','itens_checklist',
   'itens_estoque','itens_ordem','marcas','notas_fiscais','ordens_servico','order_documents',
@@ -78,6 +79,40 @@ const asUser = async (db, id, role = 'authenticated') => {
   await db.exec('SET ROLE ' + role);
 };
 const rows = async (db, sql) => (await db.query(sql)).rows;
+
+test('numeração independente por oficina preserva registros e vínculos', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(fixture);
+    await db.exec('ALTER TABLE auth.users ADD COLUMN email_confirmed_at timestamptz');
+    for (const table of tables) {
+      await db.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;
+        CREATE POLICY kell_members ON public.${table} FOR ALL TO authenticated USING (true) WITH CHECK (true)`);
+    }
+    await db.exec("CREATE POLICY kell_login_branding ON public.configuracoes FOR SELECT TO anon USING (id = '01')");
+    await db.exec(migration);
+    await db.exec('UPDATE storage.buckets SET public = false');
+    await db.exec(scopedNumbers);
+    const other = (await db.query('SELECT kell_security.create_tenant($1,$2) AS id', ['Outra', outsider])).rows[0].id;
+    assert.equal((await db.query('SELECT id FROM public.configuracoes WHERE tenant_id=$1', [other])).rows[0].id, '01');
+    await asUser(db, outsider);
+    const reserve = async (tenant, table) => (await db.query('SELECT public.allocate_tenant_record_id($1,$2) AS id', [tenant, table])).rows[0].id;
+    assert.equal(await reserve(other, 'ordens_servico'), '01');
+    await db.query('INSERT INTO public.ordens_servico(id,tenant_id) VALUES ($1,$2)', ['01',other]);
+    assert.equal(await reserve(other, 'ordens_servico'), '02');
+    await assert.rejects(() => reserve(kell, 'ordens_servico'));
+    await assert.rejects(() => reserve(other, 'invalid'));
+    await asUser(db, user1);
+    assert.equal(await reserve(kell, 'ordens_servico'), '02');
+    assert.equal((await db.query('SELECT id_veiculo FROM public.ordens_servico WHERE tenant_id=$1 AND id=$2', [kell,'01'])).rows[0].id_veiculo, '01');
+    await assert.rejects(() => db.query('INSERT INTO public.veiculos(id,id_cliente,tenant_id) VALUES ($1,$2,$3)', ['02','01',other]));
+    await db.exec('RESET ROLE');
+    assert.equal((await rows(db, "SELECT count(*)::int AS n FROM public.ordens_servico WHERE id='01'"))[0].n, 2);
+    assert.equal((await rows(db, "SELECT count(*)::int AS n FROM public.itens_ordem WHERE id_ordem='01'"))[0].n, 1);
+  } finally {
+    await db.close();
+  }
+});
 
 test('migração preserva dados, vínculos e isola oficinas e arquivos', async () => {
   const db = new PGlite();
