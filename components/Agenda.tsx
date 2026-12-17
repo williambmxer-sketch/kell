@@ -250,7 +250,7 @@ const Agenda: React.FC = () => {
         <div className="flex-1 overflow-auto bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col relative transition-colors">
           {/* VIEW MODE: DAY (Keep Table) */}
           {viewMode === 'month' ? (
-            <AgendaMonthView date={currentDate} today={agendaDateKey(workshopToday())}
+            <AgendaMonthView date={currentDate} today={agendaDateKey(workshopToday())} hours={settings?.horario_funcionamento}
               slots={processOrdersForView.filter(slot => mechanicFilter === 'all' || slot.order.mechanicId === mechanicFilter)}
               describe={slot => {
                 const { vehicle, client, mechanic } = slotDetails(slot);
