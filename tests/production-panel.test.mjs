@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OSStatus, Priority } from '../types.ts';
-import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, sortProductionOrders } from '../utils/productionPanel.ts';
+import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, productionWeekday, sortProductionOrders } from '../utils/productionPanel.ts';
 
 const order = (id, createdAt, priority, scheduledDate) => ({ id, createdAt, priority, scheduledDate, status: OSStatus.BUDGET });
 const orders = [
@@ -10,6 +10,13 @@ const orders = [
   order('3', '2026-12-03T12:00:00Z', Priority.MEDIUM, '2026-12-06T12:00:00Z')
 ];
 const ids = values => values.map(value => value.id);
+
+test('abrevia o dia da semana no horário local exibido', () => {
+  assert.equal(productionWeekday('2026-12-14T12:00:00'), 'SEG');
+  assert.equal(productionWeekday('2026-12-16T12:00:00'), 'QUA');
+  assert.equal(productionWeekday('2026-12-20T12:00:00'), 'DOM');
+  assert.equal(productionWeekday('invalid'), '');
+});
 
 test('separa finalizadas dos status ativos', () => {
   assert.equal(matchesProductionStatus(OSStatus.BUDGET, 'all'), true);

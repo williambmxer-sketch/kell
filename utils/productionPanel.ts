@@ -25,6 +25,12 @@ export const getStageDate = (order: WorkshopOrder, history: OrderHistory[], stat
   return events.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0]?.timestamp ?? null;
 };
 
+export const productionWeekday = (value?: string | null) => {
+  if (timestamp(value) === null) return '';
+  const date = new Date(value!);
+  return ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'][date.getDay()];
+};
+
 export const formatProductionDate = (value?: string | null) => {
   if (timestamp(value) === null) return '—';
   const date = new Date(value!);

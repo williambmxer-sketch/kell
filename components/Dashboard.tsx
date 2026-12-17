@@ -6,7 +6,7 @@ import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, A
 import OSDetailsModal from './OSDetailsModal';
 import NewOSModal from './NewOSModal';
 import ProductionOrderList from './ProductionOrderList';
-import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, normalizeProductionText, sortProductionOrders, type ProductionSort } from '../utils/productionPanel';
+import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, normalizeProductionText, productionWeekday, sortProductionOrders, type ProductionSort } from '../utils/productionPanel';
 import { exportProductionReport } from '../services/productionReport';
 import { useTenantSelection } from './TenantGate';
 import { toast } from 'sonner';
@@ -298,7 +298,7 @@ const Dashboard: React.FC = () => {
                               <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span className="text-[10px] font-medium leading-4">{stageLabel}</span>
-                                {stageDate ? <time dateTime={stageDate} className="whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">{formatProductionDate(stageDate)}</time>
+                                {stageDate ? <time dateTime={stageDate} className="whitespace-nowrap text-xs font-semibold leading-4 tabular-nums"><span className="mr-1 text-[9px] font-medium opacity-75">{productionWeekday(stageDate)}</span>{formatProductionDate(stageDate)}</time>
                                   : <span className="text-[10px]">Data não registrada</span>}
                               </div>
                           </div>
