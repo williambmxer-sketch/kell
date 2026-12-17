@@ -7,6 +7,7 @@ import PwaInstallButton from './components/PwaInstallButton';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
+import MobileNavigation from './components/MobileNavigation';
 import Dashboard from './components/Dashboard';
 import Agenda from './components/Agenda';
 import Clients from './components/Clients';
@@ -208,9 +209,10 @@ const WorkshopApp: React.FC = () => {
       <PwaInstallButton ready={pwaReady} />
       <WorkshopContext.Provider value={contextValue}>
         <Router>
-          <div className="flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
+          <div className="app-shell flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
+            <MobileNavigation />
             <Sidebar />
-            <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <main className="app-content flex-1 flex flex-col min-w-0 overflow-hidden">
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />

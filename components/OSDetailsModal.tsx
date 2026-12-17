@@ -991,7 +991,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
         <div className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
-          <header className="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors">
+          <header className={`${showScheduling ? 'px-4 py-2 sm:px-5' : 'px-5 py-4 sm:px-6'} border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors`}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${PRIORITY_CONFIG[order.priority].bg} ${PRIORITY_CONFIG[order.priority].color} ${PRIORITY_CONFIG[order.priority].border}`}>OS: #{order.id}</span>
@@ -1032,11 +1032,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </nav>
           )}
 
-          <main ref={contentRef} className={`min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'items' && !showScheduling ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
+          <main ref={contentRef} className={`min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${showScheduling ? 'overflow-y-auto p-3 sm:px-5 sm:py-3' : activeTab === 'items' ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
             {showScheduling ? (
-              <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex flex-wrap items-center gap-4 shadow-inner transition-colors">
-                  <div className="bg-indigo-600 dark:bg-indigo-500 p-2.5 rounded-xl shadow-lg"><Calendar className="w-6 h-6 text-white" /></div>
+              <div className="space-y-3 animate-in slide-in-from-right-4 duration-300">
+                <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 px-3 py-2 rounded-xl flex flex-wrap items-center gap-3 transition-colors">
+                  <div className="bg-indigo-600 dark:bg-indigo-500 p-2 rounded-lg"><Calendar className="w-5 h-5 text-white" /></div>
                   <div className="flex-1">
                     <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-widest">Agendar Montagem</h3>
                     <p className="text-[9px] text-indigo-500 dark:text-indigo-400 font-bold uppercase tracking-tight">Defina o técnico e escolha um slot de horário livre.</p>
@@ -1044,7 +1044,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   <AssemblyDurationInput value={durationInput} onChange={setDurationInput} valid={durationValid} />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
                   <div className="space-y-1.5 col-span-1">
                     <div className="flex h-5 items-center">
                       <label className="text-[9px] font-black text-slate-500 dark:text-dark-muted uppercase tracking-widest ml-1">Mecânico</label>
@@ -1092,7 +1092,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-amber-400"></div><span className="text-[9px] font-bold text-amber-700 dark:text-amber-300">Indisponível</span></div>
                       </div>
                     </div>
-                    {schedulePreview && (() => {
+                    {schedulePreview ? (() => {
                       const last = schedulePreview.segments[schedulePreview.segments.length - 1];
                       return <div role="status" className={`rounded-lg border px-3 py-2 text-xs font-semibold ${schedulePreview.conflict
                         ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'
@@ -1101,9 +1101,11 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                         {schedulePreview.segments.length > 1 && <span className="block mt-0.5">Distribuído em {schedulePreview.segments.length} dias de expediente.</span>}
                         {schedulePreview.conflict && <span className="block mt-0.5">O período conflita com a OS #{schedulePreview.conflict.id}. Escolha outro início ou ajuste a duração.</span>}
                       </div>;
-                    })()}
+                    })() : <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 dark:border-dark-border dark:bg-dark-primary dark:text-dark-secondary">
+                      Selecione um horário para ver o término previsto.
+                    </div>}
                     {!timeSlots.length && <p className="rounded-lg bg-slate-100 dark:bg-dark-primary px-3 py-2 text-xs text-slate-600 dark:text-dark-secondary">A oficina não possui expediente nesta data. Selecione outro dia.</p>}
-                    <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 120px), 1fr))' }}>
+                    <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))' }}>
                       {timeSlots.map(slot => {
                         const status = slotStatus[slot] || { state: 'invalid' };
                         const minute = Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
@@ -1119,7 +1121,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                             title={status.state === 'conflict' ? 'Horário ocupado por outra OS' : undefined}
                             onClick={() => setTempTime(previous => previous === slot ? '' : slot)}
                             className={`
-                            min-h-10 px-2 py-1.5 rounded-lg border text-sm font-bold tabular-nums transition-colors flex items-center justify-center gap-1.5 relative
+                            min-h-8 px-2 py-1 rounded-lg border text-sm font-bold tabular-nums transition-colors flex items-center justify-center gap-1.5 relative
                             ${preview === 'overlap' ? 'bg-red-100 dark:bg-red-900/30 border-red-400 dark:border-red-500/50 text-red-800 dark:text-red-300' :
                               preview === 'selected' ? 'bg-indigo-100 dark:bg-indigo-500/20 border-indigo-400 dark:border-indigo-400/60 text-indigo-800 dark:text-indigo-200' :
                               status.state === 'invalid' ? 'bg-amber-50 dark:bg-amber-500/5 border-amber-100 dark:border-amber-500/15 text-amber-700/60 dark:text-amber-300/60 cursor-not-allowed' :
@@ -1137,17 +1139,6 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   </div>
                 )}
 
-                <div className="pt-4 flex gap-3">
-                  <button type="button" onClick={() => setShowScheduling(false)} className="flex-1 py-3 text-slate-400 dark:text-dark-muted font-black text-[10px] uppercase border border-slate-100 dark:border-dark-border/50 rounded-xl hover:bg-slate-50 dark:hover:bg-dark-card/50 transition-colors">Voltar</button>
-                  <button
-                    type="button"
-                    onClick={finalizeStageChange}
-                    disabled={!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
-                    className="flex-[2] py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20 active:scale-95 transition-all disabled:opacity-50"
-                  >
-                    Confirmar Agendamento
-                  </button>
-                </div>
               </div>
             ) : (
               <>
@@ -1584,7 +1575,15 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </div>
           )}
 
-          <footer className="px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
+          {showScheduling && <footer className="flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-3 py-3 dark:border-dark-border dark:bg-dark-card sm:px-5 no-print">
+            <button type="button" onClick={() => setShowScheduling(false)} className="flex-1 rounded-lg border border-slate-200 py-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-dark-border dark:text-dark-secondary dark:hover:bg-dark-elevated">Voltar</button>
+            <button type="button" onClick={finalizeStageChange}
+              disabled={!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
+              className="flex-[2] rounded-lg bg-emerald-600 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45">
+              Confirmar Agendamento
+            </button>
+          </footer>}
+          {!showScheduling && <footer className="px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => {
                 const warnings = [];
@@ -1618,7 +1617,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 </button>
               )}
             </div>
-          </footer>
+          </footer>}
         </div >
       </div >
 

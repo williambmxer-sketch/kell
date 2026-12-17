@@ -37,6 +37,9 @@ body {
   color: var(--foreground);
 }
 
+.mobile-app-header, .mobile-bottom-nav, .mobile-order-cards { display: none; }
+.mobile-menu-dialog { display: none; }
+
 ::selection { background: var(--selection); color: var(--foreground); }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: var(--scroll-track); }
@@ -580,4 +583,83 @@ html.dark .check-in-dialog .check-in-add-option:hover { background: #505050; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@media (max-width: 767px) {
+  div.app-shell { flex-direction: column; height: 100vh; height: 100dvh; }
+  .app-shell > .sidebar-rail, .production-view-switch { display: none; }
+  .mobile-app-header {
+    order: -1; display: flex; align-items: center; gap: .65rem; flex-shrink: 0;
+    padding: .6rem 3.5rem .6rem 1rem; border-bottom: 1px solid var(--scroll-thumb);
+    background: var(--page); font-size: .9rem;
+  }
+  .mobile-brand-logo { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; }
+  .mobile-brand-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .app-shell > .app-content { flex: 1 1 0%; overflow-y: auto; overscroll-behavior: contain; }
+  .app-content > div { height: auto; min-height: 100%; overflow: visible; flex: 1 0 auto; }
+  .mobile-bottom-nav {
+    order: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex-shrink: 0;
+    padding: .3rem .35rem max(.3rem, env(safe-area-inset-bottom));
+    background: var(--page); border-top: 1px solid var(--scroll-thumb); z-index: 25;
+  }
+  .mobile-nav-item { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: .2rem; min-height: 48px; font-size: .65rem; font-weight: 650; color: var(--foreground); border-radius: .65rem; }
+  .mobile-nav-item.is-active { color: #2563eb; background: #2563eb12; }
+  html.dark .mobile-nav-item.is-active { color: #93c5fd; background: #60a5fa18; }
+  .mobile-menu-dialog[open] { display: block; position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 480px; max-height: 85dvh; overflow: auto; padding: 1.25rem 1rem max(1.25rem, env(safe-area-inset-bottom)); border: 1px solid var(--scroll-thumb); border-radius: 1.25rem 1.25rem 0 0; background: var(--page); color: var(--foreground); }
+  .mobile-menu-dialog::backdrop { background: #0008; }
+  .mobile-menu-row { display: flex; align-items: center; gap: .8rem; min-height: 44px; padding: .6rem .75rem; border-radius: .6rem; font-weight: 600; font-size: .9rem; text-align: left; }
+  .mobile-menu-row:hover { background: #8882; }
+  .pwa-install-button { top: .65rem; right: .75rem; bottom: auto; padding: .45rem; border-radius: .6rem; }
+  .pwa-install-button span { display: none; }
+  .production-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; padding: .6rem; }
+  .production-search, .production-dates { grid-column: 1 / -1; min-width: 0; }
+  .production-mechanic, .production-status { min-width: 0; width: 100%; max-width: none; }
+  .production-dates { justify-content: space-between; }
+  .production-new-order { grid-column: 1 / -1; justify-content: center; }
+  .production-toolbar-control, .production-new-order { min-height: 40px; }
+  .production-desktop-table { display: none; }
+  .production-order-list { overflow: visible; background: transparent; border: 0; border-radius: 0; }
+  .mobile-order-cards { display: grid; gap: .65rem; }
+  .mobile-order-card, .mobile-agenda-entry { border: 1px solid var(--scroll-thumb); border-radius: .85rem; background: #fff; color: #262626; overflow: hidden; }
+  html.dark :is(.mobile-order-card, .mobile-agenda-entry) { background: rgb(var(--dark-card)); color: var(--foreground); border-color: rgb(var(--dark-border-strong)); }
+  .mobile-order-open, .mobile-agenda-entry { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; padding: .85rem; width: 100%; text-align: left; }
+  .mobile-order-status { align-self: flex-start; font-size: .7rem; font-weight: 700; border-radius: .4rem; padding: .2rem .45rem; background: #64748b20; }
+  .mobile-agenda-page { padding: 1rem; display: flex; flex-direction: column; gap: .8rem; }
+  .mobile-agenda-controls { display: flex; align-items: center; gap: .3rem; }
+  .mobile-agenda-controls button, .mobile-agenda-controls input, .mobile-agenda-filter { min-height: 40px; padding: .45rem .65rem; border: 1px solid var(--scroll-thumb); border-radius: .6rem; background: var(--page); color: var(--foreground); }
+  .mobile-agenda-controls input { flex: 1; min-width: 0; }
+  .mobile-agenda-day { display: flex; flex-direction: column; gap: .5rem; padding-top: .35rem; }
+  .mobile-agenda-day h2 { font-size: .9rem; font-weight: 750; }
+  .mobile-today { font-size: .65rem; color: #2563eb; }
+  .mobile-agenda-entry { display: flex; }
+  .app-content :has(.mobile-responsive-table) { overflow: visible !important; }
+  .mobile-responsive-table { display: block; width: 100%; min-width: 0 !important; }
+  .mobile-responsive-table thead { display: none; }
+  .mobile-responsive-table tbody { display: grid; gap: .6rem; padding: .65rem; }
+  .mobile-responsive-table tbody tr {
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: .25rem .75rem;
+    padding: .75rem; border: 1px solid var(--scroll-thumb); border-radius: .8rem;
+    background: var(--page);
+  }
+  .mobile-responsive-table tbody td { display: block; flex: 1 1 40%; padding: .2rem 0 !important; text-align: left !important; min-width: 0; overflow-wrap: anywhere; }
+  .mobile-responsive-table tbody td::before { content: attr(data-label); display: block; margin-bottom: .2rem; font-size: .65rem; font-weight: 700; color: var(--foreground); opacity: .65; }
+  .mobile-responsive-table tbody td:first-child { flex-basis: 100%; }
+  .mobile-responsive-table tbody td:first-child::before { display: none; }
+  .mobile-responsive-table tbody td[data-label="Ações"] { flex-basis: 100%; }
+  .mobile-responsive-table tbody td[data-label="Ações"]::before { display: none; }
+  .mobile-responsive-table tbody td[data-label="Ações"] > div { justify-content: flex-end; }
+  .order-details-dialog, .check-in-dialog { max-width: 100%; max-height: calc(100dvh - 2rem); }
+  .order-details-dialog > header h2 { font-size: 1.05rem; line-height: 1.25; }
+  .order-details-dialog > main { padding-left: .75rem; padding-right: .75rem; }
+  .app-content :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+  .production-dates input[type="date"] { width: min(30vw, 7rem); }
+  .registration-list-toolbar, .registration-controls { flex-wrap: wrap; }
+  .production-list-controls { flex-wrap: nowrap; }
+  .production-list-controls select { flex: 1; min-width: 0; }
+  .production-list-controls button { flex-shrink: 0; }
+  .client-modal { max-height: calc(100dvh - 2rem); }
+  .client-modal > header { padding: .85rem 1rem; }
+  .client-modal > form { padding: 1rem; }
+  .client-modal .grid.grid-cols-2 { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .client-modal input { font-size: 16px; }
 }

@@ -59,7 +59,7 @@ const MechanicsPanel: React.FC<MechanicsPanelProps> = ({ searchTerm, onEdit }) =
         </button>
       </div>
       <div className="flex-1 min-h-0 overflow-auto overscroll-contain" role="region" aria-label="Lista de mecânicos" tabIndex={0}>
-        <table className="w-full min-w-[480px] text-left">
+        <table className="mobile-responsive-table w-full min-w-[480px] text-left">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
             <tr className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-dark-secondary">
               <th scope="col" className="px-6 py-4">Mecânico</th>
@@ -70,19 +70,19 @@ const MechanicsPanel: React.FC<MechanicsPanelProps> = ({ searchTerm, onEdit }) =
           <tbody className="divide-y divide-slate-100 dark:divide-dark-border">
             {visible.map(mechanic => (
               <tr key={mechanic.id} className="hover:bg-slate-50 dark:hover:bg-dark-elevated/30">
-                <td className="px-6 py-3">
+                <td data-label="Mecânico" className="px-6 py-3">
                   <div className="flex items-center gap-3">
                     <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} />
                     <div><p className="text-sm font-bold text-slate-900 dark:text-dark-text">{mechanic.name}</p>
                       <p className="text-xs text-slate-500 dark:text-dark-secondary">#{mechanic.id}</p></div>
                   </div>
                 </td>
-                <td className="px-6 py-3">
+                <td data-label="Status" className="px-6 py-3">
                   <span className={`text-xs font-bold px-2 py-1 rounded-lg ${mechanic.active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-dark-elevated dark:text-dark-secondary'}`}>
                     {mechanic.active ? 'Ativo' : 'Inativo'}
                   </span>
                 </td>
-                <td className="px-6 py-3">
+                <td data-label="Ações" className="px-6 py-3">
                   <div className="flex justify-end gap-1">
                     <button type="button" className={actionClass} title="Editar mecânico" aria-label={'Editar ' + mechanic.name} onClick={() => onEdit(mechanic)}><Pencil size={17} /></button>
                     <button type="button" className={actionClass} title={mechanic.active ? 'Inativar mecânico' : 'Reativar mecânico'}

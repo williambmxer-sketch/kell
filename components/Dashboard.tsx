@@ -10,6 +10,7 @@ import { formatProductionDate, getStageDate, matchesProductionStatus, moveProduc
 import { exportProductionReport } from '../services/productionReport';
 import { useTenantSelection } from './TenantGate';
 import { toast } from 'sonner';
+import { useMobileLayout } from '../hooks/useMobileLayout';
 
 const Dashboard: React.FC = () => {
   const context = useContext(WorkshopContext);
@@ -19,6 +20,8 @@ const Dashboard: React.FC = () => {
   const [mechanicFilter, setMechanicFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<OSStatus | 'all'>('all');
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
+  const mobile = useMobileLayout();
+  const effectiveView = mobile ? 'list' : view;
   const [sort, setSort] = useState<ProductionSort>('scheduled');
   const [descending, setDescending] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -152,14 +155,14 @@ const Dashboard: React.FC = () => {
         </div>
         <select aria-label="Filtrar por mecânico" value={mechanicFilter} onChange={e => setMechanicFilter(e.target.value)}
           className="production-toolbar-control production-mechanic">
-          <option value="all">Todos os mecânicos</option>
+          <option value="all">{mobile ? 'Mecânicos' : 'Todos os mecânicos'}</option>
           {mechanics.filter(m => m.active || orders.some(o => o.mechanicId === m.id)).map(m => (
             <option key={m.id} value={m.id}>{m.name}{!m.active ? ' (inativo)' : ''}</option>
           ))}
         </select>
         <select aria-label="Filtrar por status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as OSStatus | 'all')}
           className="production-toolbar-control production-status">
-          <option value="all">Todos os status ativos</option>
+          <option value="all">{mobile ? 'Status ativos' : 'Todos os status ativos'}</option>
           <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
           <optgroup label="Encerradas"><option value={OSStatus.FINISHED}>{STATUS_CONFIG[OSStatus.FINISHED].label}</option></optgroup>
         </select>
@@ -182,7 +185,7 @@ const Dashboard: React.FC = () => {
         </button>
       </div>
 
-      {view === 'list' && <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {effectiveView === 'list' && <div className="production-list-controls flex flex-wrap items-center gap-2 shrink-0">
         <select aria-label="Ordenar lista" value={sort} onChange={e => changeSort(e.target.value as ProductionSort)}
           className="production-toolbar-control">
           <option value="arrival">Ordem de chegada</option><option value="scheduled">Agendamento</option>
@@ -191,12 +194,12 @@ const Dashboard: React.FC = () => {
         {sort !== 'manual' && <button type="button" onClick={() => setDescending(value => !value)} title="Inverter ordem" aria-label="Inverter ordem"
           className="production-toolbar-control justify-center w-10">{descending ? <ArrowDown size={16} /> : <ArrowUp size={16} />}</button>}
         {sort === 'manual' && <span className="text-xs text-slate-500 dark:text-dark-muted">Use as setas nas linhas para organizar.</span>}
-        <button type="button" disabled={!listOrders.length || exporting} onClick={exportPdf}
+        <button type="button" aria-label="Exportar PDF" disabled={!listOrders.length || exporting} onClick={exportPdf}
           className="production-toolbar-control ml-auto disabled:opacity-50">
-          <FileDown size={16} />{exporting ? 'Gerando PDF...' : 'Exportar PDF'}
+          <FileDown size={16} />{exporting ? 'Gerando...' : mobile ? 'PDF' : 'Exportar PDF'}
         </button>
       </div>}
-      {view === 'list' ? <ProductionOrderList orders={listOrders} vehicles={vehicles} clients={clients} mechanics={mechanics}
+      {effectiveView === 'list' ? <ProductionOrderList orders={listOrders} vehicles={vehicles} clients={clients} mechanics={mechanics}
         manual={sort === 'manual'} onOpen={setSelectedOrderId} onMove={moveOrder} /> :
       <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 custom-scrollbar">
         <div className="flex gap-4 h-full w-full">

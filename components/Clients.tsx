@@ -141,7 +141,7 @@ const Clients: React.FC = () => {
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">
-        <table className="w-full min-w-[650px] text-left border-collapse">
+        <table className="mobile-responsive-table w-full min-w-[650px] text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-primary">
             <tr className="text-[10px] uppercase tracking-widest font-bold text-slate-500 dark:text-dark-secondary border-b border-slate-200 dark:border-dark-border">
               <th scope="col" className="px-4 py-3">Cliente</th>
@@ -155,7 +155,7 @@ const Clients: React.FC = () => {
               const count = vehiclesByClient.get(client.id)?.length ?? 0;
               return (
                 <tr key={client.id} className="hover:bg-slate-50 dark:hover:bg-dark-elevated/40 transition-colors">
-                  <td className="px-4 py-3">
+                  <td data-label="Cliente" className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <span className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"><User size={18} /></span>
                       <div>
@@ -164,14 +164,14 @@ const Clients: React.FC = () => {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Contato" className="px-4 py-3">
                     <p className="text-xs font-semibold text-slate-700 dark:text-dark-text">{client.phone || '—'}</p>
                     {client.email && <p className="text-xs text-slate-500 dark:text-dark-secondary break-all">{client.email}</p>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Frota" className="px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-dark-secondary"><Car size={16} /> {count}</span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Ações" className="px-4 py-3">
                     <div className="flex justify-end items-center gap-1">
                       <button type="button" className={actionClass} title="Ver detalhes" aria-label={'Ver detalhes de ' + client.name} onClick={() => setDetailsId(client.id)}><Eye size={18} /></button>
                       <button type="button" className={actionClass} title="Editar cliente" aria-label={'Editar ' + client.name} onClick={() => { setEditingClient(client); setClientModalOpen(true); }}><Pencil size={17} /></button>

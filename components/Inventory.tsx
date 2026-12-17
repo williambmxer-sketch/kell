@@ -201,7 +201,7 @@ const Inventory: React.FC = () => {
         <div key={activeTab} role="region" aria-label="Lista do catálogo" tabIndex={0}
           className="flex-1 min-h-0 overflow-auto overscroll-contain custom-scrollbar focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:-outline-offset-2">
           {activeTab === 'parts' && (
-            <table className="w-full text-left min-w-[800px]">
+            <table className="mobile-responsive-table w-full text-left min-w-[800px]">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest w-2/5">Item / Referência</th>
@@ -214,20 +214,20 @@ const Inventory: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-dark-border/50">
                 {filteredInventory.map(item => (
                   <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors group">
-                    <td className="px-6 py-4">
+                    <td data-label="Item / Referência" className="px-6 py-4">
                       <div className="text-xs font-bold text-slate-700 dark:text-dark-text uppercase group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{item.name}</div>
                       <div className="flex gap-2 mt-0.5">
                         <span className="text-[9px] font-black text-slate-300 dark:text-dark-muted bg-slate-100 dark:bg-dark-card px-1 rounded">#{item.id}</span>
                         <span className="text-[9px] font-mono text-slate-400 uppercase">{item.code}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-dark-secondary uppercase">{item.supplier}</td>
-                    <td className="px-6 py-4 text-center">
+                    <td data-label="Fornecedor" className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-dark-secondary uppercase">{item.supplier}</td>
+                    <td data-label="Saldo" className="px-6 py-4 text-center">
                       <span className={`text-xs font-black ${item.stock < item.minStock ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-dark-secondary'}`}>{item.stock}</span>
                       <span className="text-[9px] text-slate-400 ml-1 font-bold">/ {item.minStock}</span>
                     </td>
-                    <td className="px-6 py-4 text-xs text-indigo-600 dark:text-indigo-400 font-black text-right font-mono tracking-tighter">R$ {item.salePrice.toLocaleString()}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Preço Venda" className="px-6 py-4 text-xs text-indigo-600 dark:text-indigo-400 font-black text-right font-mono tracking-tighter">R$ {item.salePrice.toLocaleString()}</td>
+                    <td data-label="Ações" className="px-6 py-4">
                       <div className="flex justify-center gap-2">
                         <button onClick={() => handleOpenModal(item)} className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"><Edit3 className="w-4 h-4" /></button>
                         <button onClick={() => handleDelete(item.id)} className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -240,7 +240,7 @@ const Inventory: React.FC = () => {
           )}
 
           {activeTab === 'brands' && (
-            <table className="w-full text-left min-w-[800px]">
+            <table className="mobile-responsive-table w-full text-left min-w-[800px]">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Nome da Marca</th>
@@ -250,11 +250,11 @@ const Inventory: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-dark-border/50">
                 {filteredBrands.map(brand => (
                   <tr key={brand.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors group">
-                    <td className="px-6 py-4">
+                    <td data-label="Nome da Marca" className="px-6 py-4">
                       <span className="text-xs font-bold text-slate-700 dark:text-dark-text uppercase">{brand.name}</span>
                       <span className="ml-2 text-[9px] font-black text-slate-300 dark:text-dark-muted bg-slate-100 dark:bg-dark-card px-1 rounded">#{brand.id}</span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Ações" className="px-6 py-4">
                       <div className="flex justify-center gap-2">
                         <button onClick={() => handleDelete(brand.id)} className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                       </div>
@@ -266,7 +266,7 @@ const Inventory: React.FC = () => {
           )}
 
           {activeTab === 'gearboxes' && (
-            <table className="w-full text-left min-w-[800px]">
+            <table className="mobile-responsive-table w-full text-left min-w-[800px]">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest w-1/4">Cód. Câmbio</th>
@@ -279,14 +279,14 @@ const Inventory: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-dark-border/50">
                 {filteredGearboxes.map(gearbox => (
                   <tr key={gearbox.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors group">
-                    <td className="px-6 py-4">
+                    <td data-label="Cód. Câmbio" className="px-6 py-4">
                       <div className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase font-mono tracking-widest">{gearbox.code}</div>
                       <span className="text-[9px] font-black text-slate-300 dark:text-dark-muted bg-slate-100 dark:bg-dark-card px-1 rounded block w-fit mt-1">#{gearbox.id}</span>
                     </td>
-                    <td className="px-6 py-4 text-xs font-bold text-slate-700 dark:text-dark-text uppercase">{gearbox.brand}</td>
-                    <td className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-dark-secondary uppercase">{gearbox.model}</td>
-                    <td className="px-6 py-4"><span className="bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-[9px] font-black px-2 py-0.5 rounded border border-amber-200 dark:border-amber-700/50 uppercase tracking-widest">{gearbox.assemblyTime || '-'}</span></td>
-                    <td className="px-6 py-4">
+                    <td data-label="Marca" className="px-6 py-4 text-xs font-bold text-slate-700 dark:text-dark-text uppercase">{gearbox.brand}</td>
+                    <td data-label="Modelo" className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-dark-secondary uppercase">{gearbox.model}</td>
+                    <td data-label="Tempo Montagem" className="px-6 py-4"><span className="bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-[9px] font-black px-2 py-0.5 rounded border border-amber-200 dark:border-amber-700/50 uppercase tracking-widest">{gearbox.assemblyTime || '-'}</span></td>
+                    <td data-label="Ações" className="px-6 py-4">
                       <div className="flex justify-center gap-2">
                         <button onClick={() => handleOpenModal(gearbox)} className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"><Edit3 className="w-4 h-4" /></button>
                         <button onClick={() => handleDelete(gearbox.id)} className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -299,7 +299,7 @@ const Inventory: React.FC = () => {
           )}
 
           {activeTab === 'services' && (
-            <table className="w-full text-left min-w-[800px]">
+            <table className="mobile-responsive-table w-full text-left min-w-[800px]">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest w-2/5">Serviço / Especialidade</th>
@@ -310,15 +310,15 @@ const Inventory: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-dark-border/50">
                 {filteredServices.map(service => (
                   <tr key={service.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors group">
-                    <td className="px-6 py-4">
+                    <td data-label="Serviço / Especialidade" className="px-6 py-4">
                       <div className="text-xs font-bold text-slate-700 dark:text-dark-text uppercase group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{service.name}</div>
                       <div className="flex gap-2 mt-0.5">
                         <span className="text-[9px] font-black text-slate-300 dark:text-dark-muted bg-slate-100 dark:bg-dark-card px-1 rounded">#{service.id}</span>
                         <span className="text-[9px] font-mono text-slate-400 uppercase">{service.code}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-xs text-emerald-600 dark:text-emerald-400 font-black text-right font-mono tracking-tighter">R$ {service.price.toLocaleString()}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Valor MO" className="px-6 py-4 text-xs text-emerald-600 dark:text-emerald-400 font-black text-right font-mono tracking-tighter">R$ {service.price.toLocaleString()}</td>
+                    <td data-label="Ações" className="px-6 py-4">
                       <div className="flex justify-center gap-2">
                         <button onClick={() => handleOpenModal(service)} className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"><Edit3 className="w-4 h-4" /></button>
                         <button onClick={() => handleDelete(service.id)} className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
@@ -330,7 +330,7 @@ const Inventory: React.FC = () => {
             </table>
           )}
           {activeTab === 'payment-methods' && (
-            <table className="w-full text-left min-w-[800px]">
+            <table className="mobile-responsive-table w-full text-left min-w-[800px]">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-card border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Nome do Método</th>
@@ -341,10 +341,10 @@ const Inventory: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-dark-border/50">
                 {paymentMethods?.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase())).map(method => (
                   <tr key={method.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors group">
-                    <td className="px-6 py-4">
+                    <td data-label="Nome do Método" className="px-6 py-4">
                       <span className="text-xs font-bold text-slate-700 dark:text-dark-text uppercase">{method.name}</span>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td data-label="Status" className="px-6 py-4 text-center">
                       <button
                         onClick={() => togglePaymentMethod(method.id, !method.active)}
                         className={`px-2 py-1 rounded text-[9px] font-black uppercase tracking-wider ${method.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-dark-card dark:text-dark-secondary'}`}
@@ -352,7 +352,7 @@ const Inventory: React.FC = () => {
                         {method.active ? 'Ativo' : 'Inativo'}
                       </button>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Ações" className="px-6 py-4">
                       <div className="flex justify-center gap-2">
                         <button onClick={() => handleDelete(method.id)} className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
                       </div>

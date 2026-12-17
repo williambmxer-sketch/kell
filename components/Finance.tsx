@@ -142,7 +142,7 @@ const Finance: React.FC = () => {
           {combinedList.length === 0 ? (
             <div className="p-8 text-center text-slate-400 dark:text-dark-muted font-medium">Nenhuma movimentação no período selecionado.</div>
           ) : (
-            <table className="w-full text-left text-sm">
+            <table className="mobile-responsive-table w-full text-left text-sm">
               <thead className="bg-slate-50 dark:bg-dark-elevated/30 border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th scope="col" className="px-6 py-4 font-bold text-slate-500 dark:text-dark-secondary uppercase text-[10px] tracking-widest">OS</th>
@@ -158,14 +158,14 @@ const Finance: React.FC = () => {
                   const identity = getTransactionIdentity(row);
                   return (
                   <tr key={row.id} className="hover:bg-slate-50/50 dark:hover:bg-dark-elevated/20 transition-colors">
-                    <td className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs">{identity.order === '—' ? '—' : '#' + identity.order}</td>
-                    <td className="px-6 py-4 font-bold text-slate-800 dark:text-dark-text">{identity.client}</td>
-                    <td className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs whitespace-nowrap">{formatMovementDate(row.date)}</td>
-                    <td className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs font-bold uppercase tracking-wider">{row.paymentMethod || '-'}</td>
-                    <td className={`px-6 py-4 font-black text-right ${row.type === 'IN' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-dark-text'}`}>
+                    <td data-label="OS" className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs">{identity.order === '—' ? '—' : '#' + identity.order}</td>
+                    <td data-label="Cliente" className="px-6 py-4 font-bold text-slate-800 dark:text-dark-text">{identity.client}</td>
+                    <td data-label="Data da movimentação" className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs whitespace-nowrap">{formatMovementDate(row.date)}</td>
+                    <td data-label="Forma de pgto" className="px-6 py-4 text-slate-500 dark:text-dark-secondary text-xs font-bold uppercase tracking-wider">{row.paymentMethod || '-'}</td>
+                    <td data-label="Valor" className={`px-6 py-4 font-black text-right ${row.type === 'IN' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-dark-text'}`}>
                       {formatBRL(row.amount)}
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td data-label="Ações" className="px-6 py-4 text-center">
                       <button
                         onClick={() => setTransactionToDelete(row.id)}
                         aria-label="Excluir movimentação" title="Excluir movimentação"

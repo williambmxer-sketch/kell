@@ -11,6 +11,8 @@ import AgendaOrderTooltip from './AgendaOrderTooltip';
 import { scheduleSegments, workshopDateTime } from '../utils/mechanicScheduling';
 import AgendaMonthView from './AgendaMonthView';
 import { agendaDateKey } from '../utils/agendaMonth';
+import { useMobileLayout } from '../hooks/useMobileLayout';
+import MobileAgendaList from './MobileAgendaList';
 
 type ViewMode = 'day' | 'week' | 'month';
 
@@ -24,6 +26,7 @@ const QuarterHourLines = () => <>
 
 
 const Agenda: React.FC = () => {
+  const mobile = useMobileLayout();
   const context = useContext(WorkshopContext);
   const { orders, vehicles, clients, mechanics, settings } = context || { orders: [], vehicles: [], clients: [], mechanics: [], settings: null };
 
@@ -176,6 +179,13 @@ const Agenda: React.FC = () => {
     return segments;
   }, [orders, settings]);
 
+
+  if (mobile) return <>
+    <MobileAgendaList date={currentDate} today={workshopToday()} slots={processOrdersForView}
+      vehicles={vehicles} clients={clients} mechanics={activeMechanics} filter={mechanicFilter}
+      onFilter={setMechanicFilter} onDate={setCurrentDate} onOpen={openSlot} />
+    {viewOnlySlot && <AgendaOrderDetails slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)} />}
+  </>;
 
   return (
     <div className="flex-1 flex flex-col p-6 overflow-hidden bg-slate-100/80 dark:bg-dark-root/50 transition-colors duration-300">
