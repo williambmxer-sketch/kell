@@ -1,0 +1,234 @@
+.agenda-week-event {
+  position: absolute;
+  z-index: 10;
+  display: block;
+  box-sizing: border-box;
+  padding: 2px;
+  text-align: left;
+  container: agenda-week-event / inline-size;
+}
+
+.agenda-week-event:hover,
+.agenda-week-event:focus-visible { z-index: 15; }
+.agenda-week-event:focus-visible { outline: none; }
+
+.agenda-week-card {
+  --agenda-card-surface: #fff;
+  --agenda-card-border: #d0d0d0;
+  --agenda-card-divider: #e5e5e5;
+  --agenda-card-secondary: #595959;
+  --agenda-card-highlight: #214e78;
+  --agenda-card-number-bg: #e6eff8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'reference status'
+    'vehicle vehicle'
+    'meta meta'
+    'people people';
+  align-content: start;
+  align-items: center;
+  gap: 5px 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 11px;
+  border: 1px solid var(--agenda-card-border);
+  border-radius: .5rem;
+  background: var(--agenda-card-surface);
+  color: var(--foreground);
+  line-height: 1.25;
+  box-shadow: 0 1px 2px #00000012;
+}
+
+.agenda-week-card[data-status="EXECUTION"] { --agenda-status-text: #803c12; --agenda-status-background: #fff0d7; }
+.agenda-week-card[data-status="FINISHED"] { --agenda-status-text: #175b46; --agenda-status-background: #e1f2e9; }
+.agenda-week-card[data-continuation] { border-style: dashed; }
+
+html.dark .agenda-week-card {
+  --agenda-card-surface: #292929;
+  --agenda-card-border: #555;
+  --agenda-card-divider: #454545;
+  --agenda-card-secondary: #c5c5c5;
+  --agenda-card-highlight: #b9d7f5;
+  --agenda-card-number-bg: #283d52;
+}
+html.dark .agenda-week-card[data-status="EXECUTION"] { --agenda-status-text: #ffd09d; --agenda-status-background: #49321e; }
+html.dark .agenda-week-card[data-status="FINISHED"] { --agenda-status-text: #a2e6c3; --agenda-status-background: #243d32; }
+
+.agenda-week-event:hover .agenda-week-card { border-color: var(--agenda-card-secondary); }
+.agenda-week-event:focus-visible .agenda-week-card { outline: 2px solid var(--agenda-card-highlight); outline-offset: -2px; }
+
+.agenda-week-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agenda-week-card-reference {
+  grid-area: reference;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+.agenda-week-card-number {
+  padding: 3px 6px;
+  border-radius: .35rem;
+  background: var(--agenda-card-number-bg);
+  color: var(--agenda-card-highlight);
+  font-size: .8125rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agenda-week-card-time,
+.agenda-week-card-status {
+  grid-area: status;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.agenda-week-card-time { color: var(--agenda-card-highlight); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.agenda-week-card-duration { font-size: .75rem; font-weight: 500; color: var(--agenda-card-secondary); }
+.agenda-week-card-duration::before, .agenda-week-card-meta > span + span::before {
+  content: '·';
+  margin-inline-end: 6px;
+  color: var(--agenda-card-secondary);
+}
+.agenda-week-card-continuation { color: var(--agenda-card-highlight); }
+.agenda-week-card-status {
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: .375rem;
+  color: var(--agenda-status-text);
+  background: var(--agenda-status-background);
+  font-size: .75rem;
+}
+.agenda-week-card-status::before {
+  content: '';
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.agenda-week-card-vehicle { grid-area: vehicle; min-width: 0; font-size: 1rem; font-weight: 750; line-height: 1.2; }
+.agenda-week-card-vehicle > span,
+.agenda-week-card-status > span,
+.agenda-week-card-priority,
+.agenda-week-person-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-week-vehicle-name { display: block; }
+.agenda-week-vehicle-model, .agenda-week-priority-short { display: none; }
+
+.agenda-week-card-meta { grid-area: meta; font-size: .75rem; white-space: nowrap; color: var(--agenda-card-secondary); }
+.agenda-week-card-plate { font-family: ui-monospace, monospace; font-weight: 600; }
+.agenda-week-card-priority { font-weight: 650; }
+
+.agenda-week-card-people {
+  grid-area: people;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin-block-start: 2px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--agenda-card-divider);
+}
+.agenda-week-card-person {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.agenda-week-person-label { color: var(--agenda-card-secondary); font-size: .6875rem; }
+.agenda-week-person-name { font-size: .8125rem; font-weight: 650; }
+
+@container agenda-week-event (min-width: 331px) and (max-width: 412px) {
+  .agenda-week-card:has(.agenda-week-card-status) .agenda-week-card-duration { display: none; }
+}
+
+@container agenda-week-event (max-width: 290px) {
+  .agenda-week-card-people { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .agenda-week-card-person { grid-template-columns: 3.5rem minmax(0, 1fr); align-items: baseline; gap: 6px; }
+}
+
+@container agenda-week-event (max-width: 330px) {
+  .agenda-week-card {
+    grid-template-areas:
+      'reference reference'
+      'vehicle vehicle'
+      'meta status'
+      'people people';
+    padding: 7px 9px;
+    gap: 4px 6px;
+  }
+  .agenda-week-card-status { padding: 2px 6px; }
+  .agenda-week-card-people { margin-block-start: 0; gap: 2px 12px; }
+  .agenda-week-card:has(.agenda-week-card-status) .agenda-week-priority-label { display: none; }
+  .agenda-week-card:has(.agenda-week-card-status) .agenda-week-priority-short { display: inline; }
+}
+
+@container agenda-week-event (max-width: 235px) {
+  .agenda-week-card { padding: 7px 8px; gap: 4px; }
+  .agenda-week-card-time { font-size: .8125rem; }
+  .agenda-week-card-number { font-size: .75rem; padding: 2px 5px; }
+  .agenda-week-card-status { padding: 2px 5px; }
+  .agenda-week-card-status::before, .agenda-week-priority-label { display: none; }
+  .agenda-week-priority-short { display: inline; }
+  .agenda-week-card-vehicle { font-size: .9375rem; }
+  .agenda-week-card-meta { font-size: .6875rem; }
+  .agenda-week-card-people { gap: 2px; margin-block-start: 0; }
+  .agenda-week-person-name { font-size: .75rem; }
+}
+
+@container agenda-week-event (max-width: 300px) {
+  .agenda-week-card-duration { display: none; }
+}
+
+@container agenda-week-event (max-width: 156px) {
+  .agenda-week-card { padding: 5px 6px; gap: 3px 5px; }
+  .agenda-week-card-priority, .agenda-week-vehicle-name { display: none; }
+  .agenda-week-vehicle-model { display: block; }
+  .agenda-week-card-time { font-size: .75rem; }
+  .agenda-week-card-people { padding-block-start: 3px; }
+}
+
+@container agenda-week-event (max-width: 100px) {
+  .agenda-week-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'reference' 'vehicle' 'status' 'people';
+  }
+  .agenda-week-card-meta, .agenda-week-card-continuation { display: none; }
+  .agenda-week-card-time { white-space: normal; }
+  .agenda-week-card-status { justify-self: start; }
+  .agenda-week-card-person { grid-template-columns: minmax(0, 1fr); }
+  .agenda-week-person-label { display: none; }
+}
+
+@container agenda-week-event (max-width: 80px) {
+  .agenda-week-card { padding-inline: 4px; }
+  .agenda-week-card-time { font-size: .75rem; }
+  .agenda-week-card-status { font-size: .6875rem; }
+  .agenda-week-card-people { display: none; }
+}
+
+@container agenda-week-event (max-width: 63px) {
+  .agenda-week-card-status > span, .agenda-week-os-prefix { display: none; }
+  .agenda-week-card-status::before { display: block; }
+}
+
+@container agenda-week-event (max-width: 40px) {
+  .agenda-week-card { grid-template-areas: 'reference' 'status'; justify-items: center; padding-inline: 1px; }
+  .agenda-week-card-reference { flex-flow: column nowrap; }
+  .agenda-week-card-time, .agenda-week-card-number { writing-mode: vertical-rl; font-size: .6875rem; white-space: nowrap; }
+  .agenda-week-card-number { padding: 3px 2px; }
+  .agenda-week-card-vehicle { display: none; }
+  .agenda-week-card-status { justify-self: center; padding-inline: 1px; }
+}

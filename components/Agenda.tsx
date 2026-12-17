@@ -2,7 +2,7 @@
 import React, { useContext, useState, useMemo, useEffect } from 'react';
 import { WorkshopContext } from '../App';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
-import { ChevronLeft, ChevronRight, Clock, LayoutGrid, CalendarDays, CalendarRange, User as UserIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, CalendarDays, CalendarRange, User as UserIcon } from 'lucide-react';
 import { OSStatus } from '../types';
 import { AgendaSlot } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
@@ -10,6 +10,7 @@ import AgendaOrderDetails from './AgendaOrderDetails';
 import AgendaOrderTooltip from './AgendaOrderTooltip';
 import { scheduleSegments, workshopDateTime } from '../utils/mechanicScheduling';
 import AgendaMonthView from './AgendaMonthView';
+import AgendaWeekCard from './AgendaWeekCard';
 import { agendaDateKey } from '../utils/agendaMonth';
 import { useMobileLayout } from '../hooks/useMobileLayout';
 import MobileAgendaList from './MobileAgendaList';
@@ -412,10 +413,10 @@ const Agenda: React.FC = () => {
             </div>
           ) : (
             /* VIEW MODE: WEEK (Horizontal Gantt Layout) */
-            <div className="flex flex-col w-full bg-slate-50 dark:bg-dark-primary h-full transition-colors">
+            <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto bg-slate-50 dark:bg-dark-primary custom-scrollbar transition-colors">
               {/* Header: Time Axis (Sticky Top) */}
-              <div className="sticky top-0 z-30 flex items-center bg-slate-100 dark:bg-dark-card border-b border-slate-300 dark:border-dark-border h-10 ml-[100px] shadow-sm transition-colors">
-                <div className="relative w-full h-full">
+              <div className="sticky top-0 z-30 flex h-10 shrink-0 bg-slate-100 dark:bg-dark-card border-b border-slate-300 dark:border-dark-border shadow-sm transition-colors">
+                <div className="relative ml-[100px] h-full flex-1">
                   {hours.map((hour, idx) => {
                     const leftPct = (idx / (hours.length - 1)) * 100;
                     const isFirst = idx === 0;
@@ -463,13 +464,10 @@ const Agenda: React.FC = () => {
               </div>
 
               {/* Body: Days (Rows) */}
-              <div className="flex-1 overflow-y-auto flex flex-col min-h-0 custom-scrollbar">
-                {weekDays.map((day, dayIdx) => {
+              <div className="flex flex-1 flex-col">
+                {weekDays.map(day => {
                   const isDayToday = isToday(day);
-                  const dYear = day.getFullYear();
-                  const dMonth = String(day.getMonth() + 1).padStart(2, '0');
-                  const dDay = String(day.getDate()).padStart(2, '0');
-                  const dateKey = `${dYear}-${dMonth}-${dDay}`;
+                  const dateKey = agendaDateKey(day);
 
                   // Calculate Daily Specific Limits
                   const daysMap = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
@@ -552,9 +550,11 @@ const Agenda: React.FC = () => {
                   });
 
                   const maxLanes = Math.max(1, lanes.length);
+                  const laneHeight = 100 / maxLanes;
+                  const minRowHeight = lanes.length ? maxLanes * 136 : 100;
 
                   return (
-                    <div key={day.toISOString()} className={`flex-1 flex border-b border-slate-200 dark:border-dark-border ${isDayToday ? 'bg-slate-100 dark:bg-dark-card' : 'bg-white dark:bg-dark-primary'} transition-colors`} style={{ minHeight: '100px' }}>
+                    <div key={dateKey} className={`flex-1 flex border-b border-slate-200 dark:border-dark-border ${isDayToday ? 'bg-slate-100 dark:bg-dark-card' : 'bg-white dark:bg-dark-primary'} transition-colors`} style={{ minHeight: minRowHeight }}>
                       {/* Left Column: Day Label */}
                       <div className={`w-[100px] shrink-0 border-r border-slate-300 dark:border-dark-border p-4 flex flex-col items-center justify-center sticky left-0 z-20 ${isDayToday ? 'bg-slate-200 dark:bg-dark-elevated' : 'bg-white dark:bg-dark-primary'} transition-colors`}>
                         <span className={`text-[10px] font-black uppercase tracking-widest ${isDayToday ? 'text-orange-600 dark:text-orange-400' : 'text-slate-500 dark:text-dark-muted'}`}>
@@ -603,65 +603,17 @@ const Agenda: React.FC = () => {
 
 
                         {/* Events */}
-                        {placedEvents.map(ev => {
-                          const isFinished = ev.order.status === OSStatus.FINISHED;
-                          const v = vehicles.find(x => x.id === ev.order.vehicleId);
-                          const client = v ? clients.find(c => c.id === v.clientId) : null;
-
-                          // Calculate vertical position (Percentage Based)
-                          // Total height = 100%. Split by maxLanes.
-                          const laneHeightPct = 100 / maxLanes;
-                          const topPct = ev.laneIndex * laneHeightPct;
-
-                          const cardBg = isFinished ? 'bg-slate-100 dark:bg-dark-primary' : 'bg-white dark:bg-dark-card';
-                          const cardBorder = 'border-slate-300 dark:border-dark-border-strong';
-                          const priorityStyle = PRIORITY_CONFIG[ev.order.priority];
-
-                          // Helper to format status (remove "Em " for brevity without losing meaning)
-                          const statusLabel = STATUS_CONFIG[ev.order.status].label.replace(/^Em\s+/, '');
-
-                          return (
-                            <div
-                              key={`${ev.order.id}-${dayIdx}-${ev.laneIndex}`}
-                              role="button" tabIndex={0} aria-label={`Abrir detalhes da OS ${ev.order.id}`}
-                              onClick={() => openSlot(ev)}
-                              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openSlot(ev); } }}
-                              className={`absolute z-10 transition-all hover:z-30 p-[1px]`}
-                              style={{
-                                left: `${ev.leftPct}%`,
-                                width: `${ev.widthPct}%`,
-                                top: `${topPct}%`,
-                                height: `${laneHeightPct}%`
-                              }}
-                              onMouseEnter={(e) => setTooltip({
-                                x: e.clientX,
-                                y: e.clientY,
-                                slot: ev
-                              })}
-                              onMouseLeave={() => setTooltip(null)}
-                              onMouseMove={(e) => setTooltip(prev => prev ? { ...prev, x: e.clientX, y: e.clientY } : null)}
-                            >
-                              <div className={`w-full h-full rounded-md border-[2px] shadow-md hover:shadow-xl hover:scale-[1.01] transition-all cursor-pointer ${cardBg} ${cardBorder} overflow-hidden flex flex-col ${ev.isSpillover ? 'border-dashed' : ''} text-[10px]`}>
-                                <div className="bg-white/40 dark:bg-black/10 px-1.5 py-1 flex items-center justify-between border-b border-black/5 shrink-0">
-                                  <span title={priorityStyle.label} className={`font-extrabold text-[10px] px-1 rounded border ${priorityStyle.bg} ${priorityStyle.color} ${priorityStyle.border}`}>OS #{ev.order.id}</span>
-                                  <div className="flex items-center gap-1">
-                                    <span className={`text-[7px] font-black uppercase tracking-wider px-1 rounded border ${isFinished ? 'bg-slate-300 dark:bg-dark-border-strong border-slate-400 dark:border-dark-border-strong text-slate-600 dark:text-dark-text' : 'bg-white/50 dark:bg-black/20 border-black/5 text-slate-700 dark:text-dark-text'}`}>
-                                      {statusLabel.split(' ')[0]}
-                                    </span>
-                                    {ev.isSpillover && <Clock className="w-2.5 h-2.5 text-indigo-400" />}
-                                  </div>
-                                </div>
-                                <div className="px-1.5 py-0.5 flex-1 min-h-0 flex flex-col justify-center gap-0.5">
-                                  <div className="font-black text-slate-800 dark:text-dark-text uppercase leading-none truncate mb-0.5">{v?.model}</div>
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <UserIcon className="w-3 h-3 text-slate-500 dark:text-dark-secondary shrink-0" />
-                                    <span className="text-[9px] font-bold text-slate-700 dark:text-dark-secondary truncate leading-none">{client?.name.split(' ')[0]}</span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
+                        {placedEvents.map(event => (
+                          <AgendaWeekCard key={event.order.id} slot={event} {...slotDetails(event)}
+                            position={{
+                              left: `${event.leftPct}%`,
+                              width: `${event.widthPct}%`,
+                              top: `${event.laneIndex * laneHeight}%`,
+                              height: `${laneHeight}%`,
+                            }}
+                            onOpen={openSlot}
+                            onHover={point => setTooltip(point ? { ...point, slot: event } : null)} />
+                        ))}
                       </div>
                     </div>
                   );
