@@ -2,12 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { scheduleSegments, workshopInstant, workshopDateTime, findScheduleConflict, nextFreeSchedule } from '../utils/mechanicScheduling.ts';
+import { scheduleSegments, workshopInstant, workshopDateTime, findScheduleConflict, nextFreeSchedule, scheduleSlotPreview } from '../utils/mechanicScheduling.ts';
 
 const hours = Object.fromEntries(['domingo','segunda','terca','quarta','quinta','sexta','sabado']
   .map(day => [day, { ativo: !['domingo','sabado'].includes(day), inicio: '08:00', fim: '17:30' }]));
 const migration = await readFile(new URL('../supabase/migrations/20261217002453_enforce_mechanic_scheduling.sql', import.meta.url), 'utf8');
 const audit = await readFile(new URL('../supabase/verification/mechanic_scheduling_audit.sql', import.meta.url), 'utf8');
+
+test('prévia destaca duração e sobreposição apenas nos intervalos ocupados', () => {
+  const segments = scheduleSegments(workshopInstant('2026-12-17', '08:00'), 90, hours);
+  const orders = [{ id: '1', mechanicId: 'm1', status: 'SCHEDULED',
+    scheduledDate: workshopInstant('2026-12-17', '09:00'), estimatedDuration: 60 }];
+  const preview = minute => scheduleSlotPreview(segments, '2026-12-17', minute, orders, 'm1', '2', hours);
+  assert.equal(preview(480), 'selected');
+  assert.equal(preview(525), 'selected');
+  assert.equal(preview(540), 'overlap');
+  assert.equal(preview(555), 'overlap');
+  assert.equal(preview(570), null);
+  assert.equal(scheduleSlotPreview(segments, '2026-12-17', 540, orders, 'm2', '2', hours), 'selected');
+});
 
 test('divide no expediente e detecta a continuação do mesmo mecânico', () => {
   const start = workshopInstant('2026-12-16', '16:30');

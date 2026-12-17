@@ -14,6 +14,12 @@ import { agendaDateKey } from '../utils/agendaMonth';
 
 type ViewMode = 'day' | 'week' | 'month';
 
+const QuarterHourLines = () => <>
+  <span className="absolute inset-y-0 left-1/4 border-l border-dashed border-slate-200/70 dark:border-dark-border/40" />
+  <span className="absolute inset-y-0 left-1/2 border-l border-slate-200 dark:border-dark-border/60" />
+  <span className="absolute inset-y-0 left-3/4 border-l border-dashed border-slate-200/70 dark:border-dark-border/40" />
+</>;
+
 // Constants removed - now dynamic based on settings
 
 
@@ -262,16 +268,16 @@ const Agenda: React.FC = () => {
             /* VIEW MODE: DAY (Horizontal / Gantt Style) */
             <div className="flex flex-col min-w-[1200px] bg-slate-50 dark:bg-dark-root/50 transition-colors">
               {/* Header: Hours */}
-              <div className="relative h-10 bg-slate-50 dark:bg-dark-primary/80 border-b border-slate-300 dark:border-dark-border shadow-sm ml-[200px]">
+              <div className="relative h-10 bg-slate-50 dark:bg-dark-primary/80 border-b border-slate-300 dark:border-dark-border shadow-sm ml-[148px]">
                 {hours.map((hour, idx) => (
                   <div
                     key={hour}
-                    className="absolute top-0 bottom-0 flex items-center justify-center transform -translate-x-1/2"
+                    className={`absolute top-0 bottom-0 flex items-center justify-center transform ${idx === 0 ? 'translate-x-0' : idx === hours.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
                     style={{ left: `${(idx / (hours.length - 1)) * 100}%` }}
                   >
                     <span className="text-[10px] font-black text-slate-500 dark:text-dark-secondary bg-slate-50 dark:bg-dark-primary px-1">{hour}</span>
                     {/* Tick Mark */}
-                    <div className="absolute bottom-0 h-1.5 w-px bg-slate-300 dark:bg-dark-elevated"></div>
+                    <div className={`absolute bottom-0 h-1.5 w-px bg-slate-300 dark:bg-dark-elevated ${idx === 0 ? 'left-0' : idx === hours.length - 1 ? 'right-0' : 'left-1/2'}`}></div>
                   </div>
                 ))}
               </div>
@@ -281,10 +287,10 @@ const Agenda: React.FC = () => {
                 {activeMechanics.map((mechanic) => (
                   <div key={mechanic.id} className="flex border-b border-slate-200 dark:border-dark-border bg-white dark:bg-dark-primary hover:bg-slate-50 dark:hover:bg-dark-card/80 transition-colors h-24 group">
                     {/* Mechanic Info Column (Sticky Left) */}
-                    <div className="w-[200px] shrink-0 sticky left-0 z-20 bg-white dark:bg-dark-primary border-r border-slate-300 dark:border-dark-border p-3 flex items-center gap-3 group-hover:bg-slate-50 dark:group-hover:bg-dark-card/50 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] transition-colors">
-                      <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} />
+                    <div className="w-[148px] shrink-0 sticky left-0 z-20 bg-white dark:bg-dark-primary border-r border-slate-300 dark:border-dark-border px-2 flex items-center gap-2 group-hover:bg-slate-50 dark:group-hover:bg-dark-card/50 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] transition-colors">
+                      <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} className="w-8 h-8" />
                       <div className="min-w-0">
-                        <p className="font-black text-slate-900 dark:text-dark-text text-xs uppercase leading-tight truncate">{mechanic.name}</p>
+                        <p className="font-black text-slate-900 dark:text-dark-text text-xs uppercase leading-tight break-words" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={mechanic.name}>{mechanic.name}</p>
                         <p className="text-[9px] text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-wider">Mecânico</p>
                       </div>
                     </div>
@@ -294,7 +300,7 @@ const Agenda: React.FC = () => {
                       {/* Background Grid Lines */}
                       <div className="absolute inset-0 flex pointer-events-none">
                         {hours.slice(0, -1).map((h) => (
-                          <div key={h} className="flex-1 border-r border-slate-100 dark:border-dark-border/60 last:border-none"></div>
+                          <div key={h} className="relative flex-1 border-r border-slate-100 dark:border-dark-border/60 last:border-none"><QuarterHourLines /></div>
                         ))}
                       </div>
 
@@ -552,6 +558,7 @@ const Agenda: React.FC = () => {
                           <div className="absolute inset-0 flex pointer-events-none">
                             {hours.slice(0, -1).map((_, i) => (
                               <div key={i} className="flex-1 border-r border-slate-200 dark:border-dark-border/60 relative">
+                                <QuarterHourLines />
                               </div>
                             ))}
                           </div>

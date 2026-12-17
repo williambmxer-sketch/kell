@@ -75,6 +75,17 @@ export function findScheduleConflict(segments: ScheduleSegment[], orders: Worksh
   });
 }
 
+// Destaca somente a parte de cada intervalo de 15 minutos dentro da reserva.
+export function scheduleSlotPreview(segments: ScheduleSegment[], date: string, minute: number,
+  orders: WorkshopOrder[], mechanicId: string, currentId: string, hours?: Hours): 'selected' | 'overlap' | null {
+  const segment = segments.find(s => s.date === date && minute < s.startMin + s.duration && s.startMin < minute + 15);
+  if (!segment) return null;
+  const startMin = Math.max(minute, segment.startMin);
+  const endMin = Math.min(minute + 15, segment.startMin + segment.duration);
+  const slice = [{ ...segment, startMin, duration: endMin - startMin }];
+  return findScheduleConflict(slice, orders, mechanicId, currentId, hours) ? 'overlap' : 'selected';
+}
+
 export function nextFreeSchedule(start: string, duration: number, hours: Hours | undefined,
   orders: WorkshopOrder[], mechanicId: string, currentId: string): string | undefined {
   const first = new Date(start).getTime();

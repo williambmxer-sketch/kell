@@ -2,7 +2,7 @@ import React, { useContext, useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
 import { OSStatus, Priority, VehicleCategory, Client, Vehicle, WorkshopOrder } from '../types';
-import { X, Search, Car, User, Plus, ChevronRight, Briefcase, Sparkles, UserCheck, ChevronLeft, ToggleLeft, ToggleRight } from 'lucide-react';
+import { X, Search, Car, Cog, User, Plus, ChevronRight, Briefcase, Sparkles, UserCheck, ChevronLeft, ToggleLeft, ToggleRight } from 'lucide-react';
 import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
 
 interface NewOSModalProps {
@@ -606,16 +606,17 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                     <>
                       {selectedGearbox ? (
                         <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                          <div className="flex items-center gap-2 mb-4 bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/30">
-                            <Car className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                          <div className="flex items-center gap-3 mb-4 bg-amber-50 dark:bg-amber-950/20 p-3 rounded-xl border border-amber-200 dark:border-amber-800/50">
+                            <Cog className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0" />
                             <div>
-                              <p className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase">{selectedGearbox.brand} {selectedGearbox.model}</p>
-                              <p className="text-[9px] text-indigo-500 dark:text-indigo-400 uppercase">{selectedGearbox.specs}</p>
+                              <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">Câmbio selecionado</p>
+                              <p className="text-sm font-bold text-slate-900 dark:text-dark-text uppercase">{selectedGearbox.brand} · {selectedGearbox.model}</p>
+                              <p className="text-xs text-slate-600 dark:text-dark-secondary">{selectedGearbox.specs}</p>
                             </div>
                           </div>
                           <form onSubmit={handleCreateVehicle} className="space-y-3">
                             <div>
-                              <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Nome do Veículo</label>
+                              <label className="text-xs font-bold text-slate-700 dark:text-dark-text ml-1">Modelo do veículo do cliente</label>
                               <input required autoFocus className={inputClasses} value={newVehicleData.model} onChange={e => setNewVehicleData({ ...newVehicleData, model: e.target.value })} placeholder="Ex: Cruze, Civic, Onix..." />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -631,16 +632,20 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                           <div className="flex items-center justify-between mb-4">
                             <div className="flex items-center gap-2">
                               {isRegisteringGearbox && <button onClick={() => setIsRegisteringGearbox(false)} className="p-1 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-lg text-slate-400"><ChevronLeft className="w-4 h-4" /></button>}
-                              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                {isRegisteringGearbox ? 'Novo Modelo de Câmbio' : (selectedBrand ? 'Selecione o Modelo' : 'Selecione a Marca')}
-                              </p>
+                              <div>
+                                <p className="text-base font-bold text-amber-800 dark:text-amber-300">
+                                  {isRegisteringGearbox ? 'Novo modelo de câmbio' : (selectedBrand ? 'Modelo do câmbio' : 'Marca do veículo')}
+                                </p>
+                                {selectedBrand && !isRegisteringGearbox && <p className="text-xs text-slate-500 dark:text-dark-secondary">Selecione a transmissão do veículo.</p>}
+                                {!selectedBrand && !isRegisteringBrand && <p className="text-xs text-slate-500 dark:text-dark-secondary">Selecione a marca para consultar os câmbios disponíveis.</p>}
+                              </div>
                             </div>
-                            {selectedBrand && !isRegisteringGearbox && <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest">{selectedBrand}</span>}
+                            {selectedBrand && !isRegisteringGearbox && <span className="rounded-md bg-amber-100 dark:bg-amber-950/40 px-2 py-1 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase">{selectedBrand}</span>}
                           </div>
 
                           {isRegisteringGearbox ? (
                             <form onSubmit={handleCreateGearbox} className="space-y-3 animate-in fade-in slide-in-from-right-4">
-                              <div><label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Modelo / Câmbio</label><input required autoFocus className={inputClasses} value={newGearboxData.model} onChange={e => setNewGearboxData({ ...newGearboxData, model: e.target.value })} placeholder="Ex: DSG DQ200, AL4..." /></div>
+                              <div><label className="text-xs font-bold text-slate-700 dark:text-dark-text ml-1">Modelo do câmbio</label><input required autoFocus className={inputClasses} value={newGearboxData.model} onChange={e => setNewGearboxData({ ...newGearboxData, model: e.target.value })} placeholder="Ex: DSG DQ200, AL4..." /></div>
                               <div className="grid grid-cols-2 gap-3">
                                 <div>
                                   <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Tipo</label>
@@ -678,25 +683,26 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                                     <form onSubmit={handleCreateBrand} className="space-y-4 animate-in fade-in slide-in-from-right-4">
                                       <div className="flex items-center gap-2 mb-2">
                                         <button type="button" onClick={() => setIsRegisteringBrand(false)} className="p-1 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-lg text-slate-400"><ChevronLeft className="w-4 h-4" /></button>
-                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nova Marca</p>
+                                        <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Nova marca do veículo</p>
                                       </div>
                                       <div>
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Nome da Marca</label>
+                                        <label className="text-xs font-bold text-slate-700 dark:text-dark-text ml-1">Nome da marca</label>
                                         <input required autoFocus className={inputClasses} value={newBrandName} onChange={e => setNewBrandName(e.target.value)} placeholder="Ex: VOLKSWAGEN, FORD..." />
                                       </div>
                                       <button type="submit" className="w-full py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl mt-2 shadow-lg hover:bg-indigo-700 transition-all">Salvar Marca</button>
                                     </form>
                                   ) : (
                                     <div className="space-y-4">
-                                      <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" placeholder="Buscar marca..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text" value={brandSearch} onChange={(e) => setBrandSearch(e.target.value)} /></div>
+                                      <div className="flex items-center gap-2">
+                                        <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" aria-label="Buscar marca do veículo" placeholder="Buscar marca..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm text-slate-900 dark:text-dark-text" value={brandSearch} onChange={(e) => setBrandSearch(e.target.value)} /></div>
+                                        <button type="button" onClick={() => setIsRegisteringBrand(true)} className="shrink-0 flex items-center gap-1 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30"><Plus className="h-4 w-4" /> Nova marca</button>
+                                      </div>
 
                                       <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-1">
-                                        <button onClick={() => setIsRegisteringBrand(true)} className="p-3 border-2 border-dashed border-slate-200 dark:border-dark-border/50 bg-slate-50 dark:bg-dark-card/30 rounded-xl text-slate-500 dark:text-dark-secondary font-black text-[10px] uppercase tracking-widest hover:border-indigo-200 hover:text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center gap-1 col-span-2">
-                                          <Plus className="w-3 h-3" /> NOVA MARCA
-                                        </button>
                                         {filteredBrands?.map(b => (
-                                          <button key={b.id} onClick={() => setSelectedBrand(b.name)} className="check-in-option p-3 border rounded-xl transition-colors text-center group">
-                                            <span className="text-xs font-black text-slate-700 dark:text-dark-secondary group-hover:text-indigo-700 dark:group-hover:text-indigo-300 uppercase">{b.name}</span>
+                                          <button key={b.id} onClick={() => { setSelectedBrand(b.name); setGearboxSearch(''); }} className="flex items-center gap-3 p-3 border border-amber-200 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/15 hover:bg-amber-100 dark:hover:bg-amber-950/35 rounded-xl transition-colors text-left">
+                                            <Car className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
+                                            <span className="text-sm font-bold text-slate-900 dark:text-dark-text uppercase">{b.name}</span>
                                           </button>
                                         ))}
                                         {filteredBrands?.length === 0 && <p className="text-center text-xs text-slate-400 dark:text-dark-muted py-4 italic col-span-2">Nenhuma marca encontrada.</p>}
@@ -706,18 +712,21 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                                 </>
                               ) : (
                                 <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
-                                  <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" placeholder="Buscar modelo..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text" value={gearboxSearch} onChange={(e) => setGearboxSearch(e.target.value)} /></div>
+                                  <div className="flex items-center gap-2">
+                                    <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" aria-label="Buscar modelo do câmbio" placeholder="Buscar câmbio..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm text-slate-900 dark:text-dark-text" value={gearboxSearch} onChange={(e) => setGearboxSearch(e.target.value)} /></div>
+                                    <button type="button" onClick={() => setIsRegisteringGearbox(true)} className="shrink-0 flex items-center gap-1 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30"><Plus className="h-4 w-4" /> Novo câmbio</button>
+                                  </div>
                                   <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
-                                    <button onClick={() => setIsRegisteringGearbox(true)} className="w-full py-3 border-2 border-dashed border-slate-200 dark:border-dark-border/50 bg-slate-50 dark:bg-dark-card/30 rounded-xl text-slate-500 dark:text-dark-secondary font-black text-[10px] uppercase tracking-widest hover:border-indigo-200 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">+ NOVO MODELO</button>
                                     {filteredGearboxes.map(g => (
-                                      <button key={g.id} onClick={() => { setSelectedGearbox(g); setIsCreatingVehicle(true); }} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
+                                      <button key={g.id} onClick={() => { setSelectedGearbox(g); setIsCreatingVehicle(true); }} className="w-full flex items-center justify-between p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/15 hover:bg-amber-100 dark:hover:bg-amber-950/35 transition-colors text-left group">
                                         <div className="flex items-center gap-3">
-                                          <Car className="w-5 h-5 text-slate-400" />
-                                          <div><p className="font-bold text-slate-900 dark:text-dark-text text-xs uppercase group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{g.model}</p><p className="text-[9px] font-mono text-slate-400 dark:text-dark-muted uppercase">{g.specs}</p></div>
+                                          <Cog className="w-5 h-5 shrink-0 text-amber-700 dark:text-amber-400" />
+                                          <div><p className="font-bold text-slate-900 dark:text-dark-text text-base uppercase">{g.model}</p><p className="text-xs text-slate-600 dark:text-dark-secondary">Câmbio · {g.specs}</p></div>
                                         </div>
-                                        <ChevronRight className="w-4 h-4 text-slate-300 dark:text-dark-muted" />
+                                        <ChevronRight className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                                       </button>
                                     ))}
+                                    {filteredGearboxes.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-dark-secondary">Nenhum câmbio encontrado para esta marca.</p>}
                                   </div>
                                 </div>
                               )}

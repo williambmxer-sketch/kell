@@ -277,9 +277,9 @@ const Dashboard: React.FC = () => {
                         onClick={() => setSelectedOrderId(order.id)}
                         className="bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border p-4 rounded-2xl border shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all cursor-pointer group"
                       >
-                        <div className="flex justify-between items-start mb-2">
-                          <span className={`text-[10px] font-black border px-2 py-0.5 rounded uppercase tracking-tighter ${priorityInfo.bg} ${priorityInfo.color} ${priorityInfo.border}`}>OS: #{order.id}</span>
-                          <div className="text-[9px] font-bold py-0.5 text-slate-500 dark:text-dark-muted uppercase tracking-wider">
+                        <div className="flex justify-between items-center gap-2 mb-2">
+                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[13px] font-bold text-slate-800 dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text">OS #{order.id}</span>
+                          <div className={`rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${priorityInfo.bg} ${priorityInfo.color} ${priorityInfo.border}`}>
                             {priorityInfo.label}
                           </div>
                         </div>

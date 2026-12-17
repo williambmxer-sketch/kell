@@ -8,6 +8,8 @@ const rollback = await readFile(new URL('../supabase/rollback/tenant_workspaces.
 const registration = await readFile(new URL('../supabase/migrations/20261217010902_self_service_tenant_registration.sql', import.meta.url), 'utf8');
 const personalDocuments = await readFile(new URL('../supabase/migrations/20261217011804_allow_personal_workshop_documents.sql', import.meta.url), 'utf8');
 const scopedNumbers = await readFile(new URL('../supabase/migrations/20261217115526_tenant_scoped_record_numbers.sql', import.meta.url), 'utf8');
+const repairOrders = await readFile(new URL('../supabase/maintenance/renumber_new_tenant_orders.sql', import.meta.url), 'utf8');
+const diagnoseOrders = await readFile(new URL('../supabase/maintenance/diagnose_wolves_order_numbers.sql', import.meta.url), 'utf8');
 const tables = ['cambios','clientes','configuracoes','fiscal_ncm','fiscal_operations',
   'fiscal_settings','fiscal_tax_rules','formas_pagamento','historico_ordem','itens_checklist',
   'itens_estoque','itens_ordem','marcas','notas_fiscais','ordens_servico','order_documents',
@@ -79,6 +81,40 @@ const asUser = async (db, id, role = 'authenticated') => {
   await db.exec('SET ROLE ' + role);
 };
 const rows = async (db, sql) => (await db.query(sql)).rows;
+
+test('corrige somente a oficina indicada e mantém vínculos das OS', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(fixture);
+    for (const table of tables) {
+      await db.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;
+        CREATE POLICY kell_members ON public.${table} FOR ALL TO authenticated USING (true) WITH CHECK (true)`);
+    }
+    await db.exec("CREATE POLICY kell_login_branding ON public.configuracoes FOR SELECT TO anon USING (id = '01')");
+    await db.exec(migration);
+    await db.exec('UPDATE storage.buckets SET public = false');
+    await db.exec(scopedNumbers);
+    const other = (await db.query('SELECT kell_security.create_tenant($1,$2) AS id', ['Wolves', outsider])).rows[0].id;
+    await db.query("INSERT INTO kell_security.tenant_id_counters VALUES ($1,'ordens_servico',82)", [other]);
+    await db.query("INSERT INTO public.ordens_servico(id,tenant_id) VALUES ('82',$1),('83',$1)", [other]);
+    await db.query("INSERT INTO public.itens_ordem(id,id_ordem,tenant_id) VALUES ('01','82',$1)", [other]);
+    await db.query("INSERT INTO public.transacoes(id,id_ordem,tenant_id) VALUES ('01','83',$1)", [other]);
+    const diagnose = () => db.query(diagnoseOrders.replace('4727ddfb-e089-44f1-a549-cb10ab7f775e', other));
+    assert.deepEqual((await diagnose()).rows[0].ids_os, ['82','83']);
+    await assert.rejects(() => db.exec(repairOrders));
+    await db.exec('ROLLBACK');
+    await db.exec(repairOrders.replace('4727ddfb-e089-44f1-a549-cb10ab7f775e', other));
+    assert.deepEqual((await diagnose()).rows[0].ids_os, ['01','02']);
+    assert.deepEqual((await db.query('SELECT id FROM public.ordens_servico WHERE tenant_id=$1 ORDER BY id', [other])).rows.map(r => r.id), ['01','02']);
+    assert.equal((await db.query('SELECT id_ordem FROM public.itens_ordem WHERE tenant_id=$1', [other])).rows[0].id_ordem, '01');
+    assert.equal((await db.query('SELECT id_ordem FROM public.transacoes WHERE tenant_id=$1', [other])).rows[0].id_ordem, '02');
+    assert.equal((await db.query('SELECT id FROM public.ordens_servico WHERE tenant_id=$1', [kell])).rows[0].id, '01');
+    await asUser(db, outsider);
+    assert.equal((await db.query("SELECT public.allocate_tenant_record_id($1,'ordens_servico') AS id", [other])).rows[0].id, '03');
+  } finally {
+    await db.close();
+  }
+});
 
 test('numeração independente por oficina preserva registros e vínculos', async () => {
   const db = new PGlite();

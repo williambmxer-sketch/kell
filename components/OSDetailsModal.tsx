@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import ReactDOM from 'react-dom';
 import { WorkshopContext } from '../App';
 import { WorkshopOrder, OSStatus, Priority, VehicleCategory, ChecklistItem, OrderItem, OrderDocument } from '../types';
-import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft } from 'lucide-react';
+import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ChevronLeft, ChevronRight, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft } from 'lucide-react';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
@@ -15,7 +15,10 @@ import VehicleOrderHistory from './VehicleOrderHistory';
 import QuickBudgetItemModal from './QuickBudgetItemModal';
 import BudgetDiscountInput from './BudgetDiscountInput';
 import { groupOrderHistory } from '../utils/orderHistoryPresentation';
-import { findScheduleConflict, nextFreeSchedule, scheduleSegments, workshopDateTime, workshopInstant } from '../utils/mechanicScheduling';
+import { findScheduleConflict, nextFreeSchedule, scheduleSegments, scheduleSlotPreview, workshopDateTime, workshopInstant } from '../utils/mechanicScheduling';
+import { plannedWeekday, shiftPlannedDate } from '../utils/plannedDate';
+import { agendaMinuteLabel } from '../utils/agendaMonth';
+import AssemblyDurationInput from './AssemblyDurationInput';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
@@ -95,6 +98,13 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     return workshopDateTime(new Date()).date;
   });
   const [tempTime, setTempTime] = useState('');
+  const [durationInput, setDurationInput] = useState({ hours: '1', minutes: '00' });
+  const changePlannedDay = (offset: number) => {
+    const next = shiftPlannedDate(tempDate, offset);
+    if (!next || next < workshopDateTime(new Date()).date) return;
+    setTempDate(next);
+    setTempTime('');
+  };
   const [previewDoc, setPreviewDoc] = useState<OrderDocument | null>(null);
   const openDocument = async (doc: OrderDocument, preview: boolean) => {
     const tab = preview ? null : window.open('about:blank', '_blank');
@@ -294,8 +304,15 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   // Find linked gearbox/engine to get assembly time (match by vehicle brand)
   const gearbox = vehicle ? gearboxes.find(e => e.brand.toLowerCase() === vehicle.brand.toLowerCase()) : null;
 
-  const plannedDuration = isRescheduling && order.estimatedDuration
-    ? order.estimatedDuration : gearbox?.assemblyTime ? parseDuration(gearbox.assemblyTime) : 60;
+  const plannedDuration = Number(durationInput.hours) * 60 + Number(durationInput.minutes);
+  const durationValid = /^\d+$/.test(durationInput.hours) && /^\d+$/.test(durationInput.minutes) && Number(durationInput.minutes) < 60 && Number.isInteger(plannedDuration) && plannedDuration >= 1 && plannedDuration <= 525600;
+  const openScheduling = (rescheduling = false) => {
+    setIsRescheduling(rescheduling);
+    if (!rescheduling) setTempTime('');
+    const minutes = order.estimatedDuration || parseDuration(gearbox?.assemblyTime);
+    setDurationInput({ hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60).padStart(2, '0') });
+    setShowScheduling(true);
+  };
   const timeSlots = useMemo(() => {
     const slots: string[] = [];
     const dayIndex = new Date(tempDate + 'T12:00:00Z').getUTCDay();
@@ -314,18 +331,32 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const totalValue = subtotalValue - discountValue;
 
   const slotStatus = useMemo(() => {
-    const result: Record<string, { state: 'free' | 'busy' }> = {};
-    if (!tempMechanicId || !tempDate) return result;
+    const result: Record<string, { state: 'free' | 'conflict' | 'invalid' }> = {};
+    if (!tempMechanicId || !tempDate || !durationValid) return result;
     for (const slot of timeSlots) {
       try {
-        const segments = scheduleSegments(workshopInstant(tempDate, slot), plannedDuration, settings?.horario_funcionamento);
-        result[slot] = { state: findScheduleConflict(segments, orders, tempMechanicId, order.id, settings?.horario_funcionamento) ? 'busy' : 'free' };
+        const start = workshopInstant(tempDate, slot);
+        if (new Date(start).getTime() < Date.now()) { result[slot] = { state: 'invalid' }; continue; }
+        const segments = scheduleSegments(start, 15, settings?.horario_funcionamento);
+        // A cor inicial representa os 15 minutos deste cartão. A duração completa
+        // é validada na prévia e na confirmação da reserva.
+        const first = segments[0];
+        const slice = [{ ...first, duration: Math.min(15, first.duration) }];
+        result[slot] = { state: findScheduleConflict(slice, orders, tempMechanicId, order.id, settings?.horario_funcionamento) ? 'conflict' : 'free' };
       } catch {
-        result[slot] = { state: 'busy' };
+        result[slot] = { state: 'invalid' };
       }
     }
     return result;
-  }, [orders, tempMechanicId, tempDate, timeSlots, plannedDuration, settings, order.id]);
+  }, [orders, tempMechanicId, tempDate, timeSlots, plannedDuration, durationValid, settings, order.id]);
+  const schedulePreview = useMemo(() => {
+    if (!tempMechanicId || !tempDate || !tempTime || !durationValid) return null;
+    try {
+      const segments = scheduleSegments(workshopInstant(tempDate, tempTime), plannedDuration, settings?.horario_funcionamento);
+      const conflict = findScheduleConflict(segments, orders, tempMechanicId, order.id, settings?.horario_funcionamento);
+      return { segments, conflict };
+    } catch { return null; }
+  }, [tempMechanicId, tempDate, tempTime, durationValid, plannedDuration, settings, orders, order.id]);
   // End of SlotStatus logic
 
   const isFinished = order.status === OSStatus.FINISHED;
@@ -467,6 +498,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       return;
     }
     if (!tempDate || !tempTime) { toast.error('Selecione a data e o horário.'); return; }
+    if (!durationValid) { toast.error('Informe uma duração válida em horas e minutos.'); return; }
     try {
       const start = workshopInstant(tempDate, tempTime);
       if (new Date(start).getTime() < Date.now()) {
@@ -1003,23 +1035,20 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
           <main ref={contentRef} className={`min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${activeTab === 'items' && !showScheduling ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' && !showScheduling ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
             {showScheduling ? (
               <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex items-center gap-4 shadow-inner transition-colors">
+                <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 p-5 rounded-2xl flex flex-wrap items-center gap-4 shadow-inner transition-colors">
                   <div className="bg-indigo-600 dark:bg-indigo-500 p-2.5 rounded-xl shadow-lg"><Calendar className="w-6 h-6 text-white" /></div>
                   <div className="flex-1">
                     <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-widest">Agendar Montagem</h3>
                     <p className="text-[9px] text-indigo-500 dark:text-indigo-400 font-bold uppercase tracking-tight">Defina o técnico e escolha um slot de horário livre.</p>
                   </div>
-                  {gearbox?.assemblyTime && (
-                    <div className="bg-white dark:bg-dark-card px-4 py-2 rounded-xl border border-indigo-100 dark:border-indigo-900/30 shadow-sm text-center min-w-[100px] transition-colors">
-                      <p className="text-[8px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">Tempo Montagem</p>
-                      <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">{gearbox.assemblyTime}</p>
-                    </div>
-                  )}
+                  <AssemblyDurationInput value={durationInput} onChange={setDurationInput} valid={durationValid} />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5 col-span-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Mecânico</label>
+                    <div className="flex h-5 items-center">
+                      <label className="text-[9px] font-black text-slate-500 dark:text-dark-muted uppercase tracking-widest ml-1">Mecânico</label>
+                    </div>
                     <select
                       className="w-full p-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border/50 rounded-xl text-xs font-bold text-slate-900 dark:text-dark-text focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
                       value={tempMechanicId}
@@ -1032,14 +1061,23 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                     </select>
                   </div>
                   <div className="space-y-1.5 col-span-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Data Planejada</label>
-                    <input
-                      type="date"
-                      min={workshopDateTime(new Date()).date}
-                      className="w-full p-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border/50 rounded-xl text-xs font-bold text-slate-900 dark:text-dark-text focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-                      value={tempDate}
-                      onChange={(e) => { setTempDate(e.target.value); setTempTime(''); }}
-                    />
+                    <div className="flex h-5 items-center justify-between gap-2">
+                      <label htmlFor="planned-date" className="text-[9px] font-black text-slate-500 dark:text-dark-muted uppercase tracking-widest ml-1">Data Planejada</label>
+                      <span className="text-xs font-semibold capitalize text-indigo-700 dark:text-indigo-300">{plannedWeekday(tempDate)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-label="Dia anterior" title="Dia anterior" disabled={!tempDate || tempDate <= workshopDateTime(new Date()).date}
+                        onClick={() => changePlannedDay(-1)} className="flex h-[42px] w-[36px] shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <input id="planned-date" type="date" min={workshopDateTime(new Date()).date}
+                        className="h-[42px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 dark:border-dark-border/50 dark:bg-dark-primary dark:text-dark-text focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        value={tempDate} onChange={(e) => { setTempDate(e.target.value); setTempTime(''); }} />
+                      <button type="button" aria-label="Próximo dia" title="Próximo dia" disabled={!tempDate}
+                        onClick={() => changePlannedDay(1)} className="flex h-[42px] w-[36px] shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1047,31 +1085,50 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Disponibilidade da Grade</label>
-                      <div className="flex gap-4">
-                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-slate-100 border border-slate-200"></div><span className="text-[8px] font-bold text-slate-400 uppercase">Livre</span></div>
-                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-red-100 border border-red-200"></div><span className="text-[8px] font-bold text-slate-400 uppercase">Ocupado</span></div>
+                      <div className="flex flex-wrap gap-3">
+                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-emerald-400"></div><span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300">Livre</span></div>
+                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-indigo-500"></div><span className="text-[9px] font-bold text-slate-500 dark:text-dark-secondary">Período selecionado</span></div>
+                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-red-400"></div><span className="text-[9px] font-bold text-red-700 dark:text-red-300">Ocupado / conflito</span></div>
+                        <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-amber-400"></div><span className="text-[9px] font-bold text-amber-700 dark:text-amber-300">Indisponível</span></div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
+                    {schedulePreview && (() => {
+                      const last = schedulePreview.segments[schedulePreview.segments.length - 1];
+                      return <div role="status" className={`rounded-lg border px-3 py-2 text-xs font-semibold ${schedulePreview.conflict
+                        ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'
+                        : 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300'}`}>
+                        Término previsto: {agendaMinuteLabel(last.startMin + last.duration)} · {last.date.split('-').reverse().join('/')}
+                        {schedulePreview.segments.length > 1 && <span className="block mt-0.5">Distribuído em {schedulePreview.segments.length} dias de expediente.</span>}
+                        {schedulePreview.conflict && <span className="block mt-0.5">O período conflita com a OS #{schedulePreview.conflict.id}. Escolha outro início ou ajuste a duração.</span>}
+                      </div>;
+                    })()}
+                    {!timeSlots.length && <p className="rounded-lg bg-slate-100 dark:bg-dark-primary px-3 py-2 text-xs text-slate-600 dark:text-dark-secondary">A oficina não possui expediente nesta data. Selecione outro dia.</p>}
+                    <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 120px), 1fr))' }}>
                       {timeSlots.map(slot => {
-                        const status = slotStatus[slot] || { state: 'free' };
-                        const isBusy = status.state === 'busy';
+                        const status = slotStatus[slot] || { state: 'invalid' };
+                        const minute = Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
+                        const preview = schedulePreview ? scheduleSlotPreview(schedulePreview.segments, tempDate, minute, orders, tempMechanicId, order.id, settings?.horario_funcionamento) : null;
                         const isSelected = tempTime === slot;
 
                         return (
                           <button
                             key={slot}
-                            disabled={isBusy}
+                            disabled={status.state === 'invalid'}
                             type="button"
-                            onClick={() => setTempTime(slot)}
+                            aria-pressed={isSelected}
+                            title={status.state === 'conflict' ? 'Horário ocupado por outra OS' : undefined}
+                            onClick={() => setTempTime(previous => previous === slot ? '' : slot)}
                             className={`
-                            py-3 rounded-xl border text-[10px] font-black transition-all flex items-center justify-center gap-1.5 relative overflow-hidden
-                            ${isBusy ? 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/30 text-red-300 dark:text-red-500 cursor-not-allowed' :
-                                isSelected ? 'bg-indigo-600 border-indigo-700 text-white shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20' :
-                                  'bg-slate-50 dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400'}
+                            min-h-10 px-2 py-1.5 rounded-lg border text-sm font-bold tabular-nums transition-colors flex items-center justify-center gap-1.5 relative
+                            ${preview === 'overlap' ? 'bg-red-100 dark:bg-red-900/30 border-red-400 dark:border-red-500/50 text-red-800 dark:text-red-300' :
+                              preview === 'selected' ? 'bg-indigo-100 dark:bg-indigo-500/20 border-indigo-400 dark:border-indigo-400/60 text-indigo-800 dark:text-indigo-200' :
+                              status.state === 'invalid' ? 'bg-amber-50 dark:bg-amber-500/5 border-amber-100 dark:border-amber-500/15 text-amber-700/60 dark:text-amber-300/60 cursor-not-allowed' :
+                              status.state === 'conflict' ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 hover:border-red-400' :
+                                'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400'}
+                            ${isSelected ? 'ring-2 ring-indigo-400 ring-offset-1 dark:ring-offset-dark-card' : ''}
                           `}
                           >
-                            <Clock className={`w-3 h-3 ${isSelected ? 'text-indigo-200' : 'text-slate-400 dark:text-dark-muted'}`} />
+                            <Clock className="w-3.5 h-3.5 shrink-0 opacity-75" />
                             {slot}
                           </button>
                         );
@@ -1085,7 +1142,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   <button
                     type="button"
                     onClick={finalizeStageChange}
-                    disabled={!tempTime || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
+                    disabled={!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
                     className="flex-[2] py-3 bg-indigo-600 text-white font-black text-[10px] uppercase rounded-xl shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20 active:scale-95 transition-all disabled:opacity-50"
                   >
                     Confirmar Agendamento
@@ -1151,7 +1208,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                               setTempMechanicId(order.mechanicId || '');
                               setTempTime(local.time);
 
-                              setShowScheduling(true);
+                              openScheduling(true);
                             }}
                             className="px-3 py-2 bg-white border border-indigo-200 text-indigo-600 rounded-xl font-black text-[9px] uppercase tracking-widest hover:bg-indigo-50 transition-all shadow-sm active:scale-95"
                           >
@@ -1747,7 +1804,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 <button
                   onClick={() => {
                     setShowApprovalModal(false);
-                    setShowScheduling(true);
+                    openScheduling();
                   }}
                   className="py-2.5 px-4 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2"
                   title="Sim, o cliente aprovou"
