@@ -4,30 +4,37 @@ import type { Client, Mechanic, Vehicle } from '../types';
 import { STATUS_CONFIG } from '../constants';
 import { AgendaSlot, formatAgendaDate, formatAgendaTimeRange } from '../utils/agendaPresentation';
 import { agendaDateKey } from '../utils/agendaMonth';
+import { groupMobileAgenda } from '../utils/mobileAgenda';
 
 export default function MobileAgendaList({ date, today, slots, vehicles, clients, mechanics, filter, onFilter, onDate, onOpen }: {
   date: Date; today: Date; slots: AgendaSlot[]; vehicles: Vehicle[]; clients: Client[]; mechanics: Mechanic[];
   filter: string; onFilter: (id: string) => void; onDate: (date: Date) => void; onOpen: (slot: AgendaSlot) => void;
 }) {
-  const shift = (days: number) => { const next = new Date(date); next.setDate(next.getDate() + days); onDate(next); };
-  const days = Array.from({ length: 7 }, (_, i) => { const day = new Date(date); day.setDate(day.getDate() + i); return day; });
+  const groups = groupMobileAgenda(slots, filter);
+  const start = agendaDateKey(date);
+  const upcoming = groups.filter(group => group.date >= start);
+  const previous = groups.filter(group => group.date < start).slice(-7);
+  const page = upcoming.slice(0, 7);
+  const goTo = (key: string) => {
+    const [y, m, d] = key.split('-').map(Number);
+    onDate(new Date(y, m - 1, d, 12));
+  };
   return <div className="mobile-agenda-page">
-    <header><h1 className="text-2xl font-bold">Agenda</h1><p className="text-sm opacity-70">Agendamentos por dia</p></header>
+    <header><h1 className="text-2xl font-bold">Agenda</h1><p className="text-sm opacity-70">Agendamentos</p></header>
     <div className="mobile-agenda-controls">
-      <button type="button" aria-label="Sete dias anteriores" onClick={() => shift(-7)}><ChevronLeft size={20} /></button>
+      <button type="button" aria-label="Agendamentos anteriores" disabled={!previous.length} onClick={() => goTo(previous[0].date)}><ChevronLeft size={20} /></button>
       <input type="date" aria-label="Data inicial da agenda" value={agendaDateKey(date)} onChange={e => {
         const [y, m, d] = e.target.value.split('-').map(Number); if (y && m && d) onDate(new Date(y, m - 1, d, 12));
       }} />
-      <button type="button" aria-label="Próximos sete dias" onClick={() => shift(7)}><ChevronRight size={20} /></button>
+      <button type="button" aria-label="Próximos agendamentos" disabled={upcoming.length <= 7} onClick={() => goTo(upcoming[7].date)}><ChevronRight size={20} /></button>
       <button type="button" onClick={() => onDate(today)}>Hoje</button>
     </div>
     <select aria-label="Filtrar por mecânico" value={filter} onChange={e => onFilter(e.target.value)} className="mobile-agenda-filter">
       <option value="all">Todos os mecânicos</option>
       {mechanics.filter(m => m.active).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
     </select>
-    {days.map(day => {
-      const key = agendaDateKey(day);
-      const entries = slots.filter(s => s.date === key && (filter === 'all' || s.order.mechanicId === filter)).sort((a, b) => a.startMin - b.startMin);
+    {!page.length && <div className="mobile-agenda-empty" role="status"><strong>Nenhum agendamento a partir desta data</strong><span>Escolha outra data ou mecânico para consultar a agenda.</span></div>}
+    {page.map(({ date: key, entries }) => {
       return <section key={key} className="mobile-agenda-day">
         <h2>{formatAgendaDate(key)} {key === agendaDateKey(today) && <span className="mobile-today">Hoje</span>}</h2>
         {entries.map(slot => {
@@ -42,7 +49,6 @@ export default function MobileAgendaList({ date, today, slots, vehicles, clients
             <span className="text-xs font-semibold">{STATUS_CONFIG[slot.order.status].label}{slot.isSpillover ? ' · Continuação' : ''}</span>
           </button>;
         })}
-        {!entries.length && <p className="text-xs opacity-60">Sem agendamentos.</p>}
       </section>;
     })}
   </div>;

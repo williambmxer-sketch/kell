@@ -13,6 +13,7 @@ import AgendaMonthView from './AgendaMonthView';
 import { agendaDateKey } from '../utils/agendaMonth';
 import { useMobileLayout } from '../hooks/useMobileLayout';
 import MobileAgendaList from './MobileAgendaList';
+import OSDetailsModal from './OSDetailsModal';
 
 type ViewMode = 'day' | 'week' | 'month';
 
@@ -73,6 +74,7 @@ const Agenda: React.FC = () => {
   const [mechanicFilter, setMechanicFilter] = useState<string>('all');
   const activeMechanics = useMemo(() => mechanics.filter(mechanic => mechanic.active), [mechanics]);
   const [viewOnlySlot, setViewOnlySlot] = useState<AgendaSlot | null>(null);
+  const [mobileOrderId, setMobileOrderId] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; slot: AgendaSlot } | null>(null);
 
   useEffect(() => {
@@ -184,7 +186,10 @@ const Agenda: React.FC = () => {
     <MobileAgendaList date={currentDate} today={workshopToday()} slots={processOrdersForView}
       vehicles={vehicles} clients={clients} mechanics={activeMechanics} filter={mechanicFilter}
       onFilter={setMechanicFilter} onDate={setCurrentDate} onOpen={openSlot} />
-    {viewOnlySlot && <AgendaOrderDetails slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)} />}
+    {viewOnlySlot && <AgendaOrderDetails slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)}
+      onOpenOrder={() => { setMobileOrderId(viewOnlySlot.order.id); setViewOnlySlot(null); }} />}
+    {mobileOrderId && orders.find(order => order.id === mobileOrderId) && <OSDetailsModal
+      order={orders.find(order => order.id === mobileOrderId)!} onClose={() => setMobileOrderId(null)} />}
   </>;
 
   return (

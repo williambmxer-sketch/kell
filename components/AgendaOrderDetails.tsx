@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { CalendarClock, CarFront, ClipboardList, Clock3, UserRound, Wrench, X } from 'lucide-react';
+import { ArrowRight, CalendarClock, CarFront, ClipboardList, Clock3, UserRound, Wrench, X } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
 import { Client, Mechanic, Vehicle } from '../types';
 import { AgendaSlot, formatAgendaDate, formatAgendaDuration, formatAgendaTimeRange } from '../utils/agendaPresentation';
@@ -11,9 +11,10 @@ interface AgendaOrderDetailsProps {
   client?: Client;
   mechanic?: Mechanic;
   onDismiss: () => void;
+  onOpenOrder?: () => void;
 }
 
-const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, client, mechanic, onDismiss }) => {
+const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, client, mechanic, onDismiss, onOpenOrder }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const { order } = slot;
   const priority = PRIORITY_CONFIG[order.priority];
@@ -105,6 +106,7 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
 
         <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3 border-t border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-primary">
           {triageDate && <p className="text-xs text-slate-600 dark:text-dark-muted">Triagem em {triageDate}</p>}
+          {onOpenOrder && <button type="button" onClick={onOpenOrder} className="agenda-open-order">Abrir OS <ArrowRight size={16} /></button>}
           <button type="button" onClick={onDismiss} className="ml-auto px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white dark:bg-dark-elevated dark:hover:bg-dark-border-strong text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500">Fechar</button>
         </footer>
       </div>

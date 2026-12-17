@@ -19,6 +19,7 @@ import { findScheduleConflict, nextFreeSchedule, scheduleSegments, scheduleSlotP
 import { plannedWeekday, shiftPlannedDate } from '../utils/plannedDate';
 import { agendaMinuteLabel } from '../utils/agendaMonth';
 import AssemblyDurationInput from './AssemblyDurationInput';
+import { useMobileLayout } from '../hooks/useMobileLayout';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
@@ -76,6 +77,8 @@ const PrintStyles = () => (
 );
 
 const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, onClose }) => {
+  const mobile = useMobileLayout();
+  const sectionNavRef = useRef<HTMLElement>(null);
   const { orders, vehicles, clients, mechanics, settings, inventory, services, brands, gearboxes, updateOrder, addHistoryLog, updateOrderStatus, history, deleteOrder, paymentMethods, transactions, addTransaction, deleteTransaction } = useContext(WorkshopContext) || {
     orders: [], vehicles: [], clients: [], mechanics: [], settings: null, inventory: [], services: [], brands: [], gearboxes: [], updateOrder: async () => { }, addHistoryLog: async () => { }, updateOrderStatus: async () => { }, history: [], deleteOrder: async () => { }, paymentMethods: [], transactions: [], addTransaction: async () => { }, deleteTransaction: async () => { }
   };
@@ -86,6 +89,16 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const [localNotes, setLocalNotes] = useState(initialOrder.notes || '');
   const [hasChanges, setHasChanges] = useState(false);
   const [showScheduling, setShowScheduling] = useState(false);
+  useEffect(() => {
+    if (!mobile) return;
+    const nav = sectionNavRef.current;
+    const selected = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!nav || !selected) return;
+    const item = selected.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    if (item.left < bounds.left) nav.scrollLeft -= bounds.left - item.left + 12;
+    else if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right + 12;
+  }, [activeTab, mobile, showScheduling]);
   const contentRef = useRef<HTMLElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
@@ -285,7 +298,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof Element && e.target.closest('dialog[open]'))) onClose();
+      if (e.key === 'Escape' && !document.querySelector('.order-suboverlay, dialog[open]')) onClose();
     };
     window.addEventListener('keydown', handleEsc);
     document.body.style.overflow = 'hidden'; // Lock scroll
@@ -383,6 +396,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   };
 
   const targetStatus = getNextStatus(order.status);
+  const workflow = [OSStatus.BUDGET, OSStatus.APPROVAL, OSStatus.SCHEDULED, OSStatus.EXECUTION, OSStatus.FINISHED];
+  const workflowIndex = workflow.indexOf(order.status);
   const showItemsTab = true;
 
   const handleRevert = () => {
@@ -966,7 +981,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
 
 
-  return (
+  return ReactDOM.createPortal(
     <>
       <style>{`
         @media print {
@@ -993,8 +1008,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
 
 
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
-        <div className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
+      <div className="order-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
+        <div role="dialog" aria-modal="true" aria-labelledby="order-details-title" className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
           <header className={`${showScheduling ? 'px-4 py-2 sm:px-5' : 'px-5 py-4 sm:px-6'} border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors`}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1007,7 +1022,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   </span>
                 )}
               </div>
-              <h2 className="text-xl font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">{vehicle?.brand} {vehicle?.model} <span className="text-slate-500 dark:text-dark-muted font-mono text-sm ml-1">[{vehicle?.plate}]</span></h2>
+              <h2 id="order-details-title" className="text-xl font-black text-slate-900 dark:text-dark-text uppercase tracking-tight">{vehicle?.brand} {vehicle?.model} <span className="text-slate-500 dark:text-dark-muted font-mono text-sm ml-1">[{vehicle?.plate}]</span></h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-dark-secondary">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-dark-text">
                   <UserRound className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-dark-muted" aria-hidden="true" />
@@ -1024,8 +1039,13 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             <button onClick={onClose} aria-label="Fechar modal" className="shrink-0 p-2 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-xl transition-colors text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary"><X className="w-5 h-5" /></button>
           </header>
 
+          {mobile && workflowIndex >= 0 && <div className="order-mobile-progress" aria-label={`Etapa ${workflowIndex + 1} de ${workflow.length}`}>
+            <span>Etapa {workflowIndex + 1} de {workflow.length}</span>
+            <div aria-hidden="true">{workflow.map((status, index) => <i key={status} className={index <= workflowIndex ? 'is-complete' : ''} />)}</div>
+          </div>}
+
           {!showScheduling && (
-            <nav aria-label="Seções da ordem" className="flex overflow-x-auto border-b border-slate-100 dark:border-dark-border px-3 sm:px-4 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
+            <nav ref={sectionNavRef} aria-label="Seções da ordem" className="order-section-nav flex overflow-x-auto border-b border-slate-100 dark:border-dark-border px-3 sm:px-4 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
               {ORDER_TABS.map(({ id, label, icon: Icon }) => (
                 <button key={id} type="button" onClick={() => setActiveTab(id)} aria-pressed={activeTab === id}
                   aria-label={id === 'vehicle' ? 'Histórico do veículo' : undefined}
@@ -1036,7 +1056,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </nav>
           )}
 
-          <main ref={contentRef} className={`min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${showScheduling ? 'overflow-y-auto p-3 sm:px-5 sm:py-3' : activeTab === 'items' ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
+          <main ref={contentRef} className={`order-details-content min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${showScheduling ? 'overflow-y-auto p-3 sm:px-5 sm:py-3' : activeTab === 'items' ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
             {showScheduling ? (
               <div className="space-y-3 animate-in slide-in-from-right-4 duration-300">
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 px-3 py-2 rounded-xl flex flex-wrap items-center gap-3 transition-colors">
@@ -1109,7 +1129,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                       Selecione um horário para ver o término previsto.
                     </div>}
                     {!timeSlots.length && <p className="rounded-lg bg-slate-100 dark:bg-dark-primary px-3 py-2 text-xs text-slate-600 dark:text-dark-secondary">A oficina não possui expediente nesta data. Selecione outro dia.</p>}
-                    <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))' }}>
+                    <div className="schedule-time-grid grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))' }}>
                       {timeSlots.map(slot => {
                         const status = slotStatus[slot] || { state: 'invalid' };
                         const minute = Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
@@ -1148,7 +1168,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
               <>
                 {activeTab === 'details' && (
                   <div className="space-y-6 animate-in fade-in duration-300">
-                    <div className="grid grid-cols-2 gap-4 items-start">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                       <div className="p-4 bg-slate-50 dark:bg-dark-card/50 border border-slate-100 dark:border-dark-border/50 rounded-2xl h-full shadow-sm">
                         <p className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest mb-2">Relato Original</p>
                         <p className="text-xs text-slate-700 dark:text-dark-secondary italic leading-relaxed font-medium">"{order.reportedFault || 'Nenhum relato.'}"</p>
@@ -1406,7 +1426,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                         </div>
                       </div>
                     </div>
-                    <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 custom-scrollbar dark:border-dark-border">
+                    <div className="budget-items-scroll min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 custom-scrollbar dark:border-dark-border">
                       <table className="w-full text-left">
                         <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-elevated border-b border-slate-100 dark:border-dark-border text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest">
                           <tr><th className="px-4 py-2.5">Descrição</th><th className="px-3 py-2.5 text-center">Tipo</th><th className="px-3 py-2.5 text-center">Qtd</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 w-10"></th></tr>
@@ -1500,7 +1520,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
           {/* Document Deletion Confirmation Modal */}
           {docToDelete && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setDocToDelete(null)}>
+            <div className="order-suboverlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setDocToDelete(null)}>
               <div className="bg-white rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full p-6 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
                 <div className="flex flex-col items-center text-center space-y-4">
                   <div className="w-12 h-12 bg-red-100 rounded-2xl flex items-center justify-center mb-1">
@@ -1533,7 +1553,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
           {/* Payment Selection Modal */}
           {paymentModalOpen && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="order-suboverlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
               <div className="bg-white rounded-2xl shadow-2xl overflow-hidden max-w-sm w-full p-6 animate-in zoom-in-95 duration-200">
                 <div className="flex flex-col items-center text-center space-y-4">
                   <div className="w-12 h-12 bg-emerald-100 rounded-2xl flex items-center justify-center mb-1">
@@ -1579,7 +1599,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </div>
           )}
 
-          {showScheduling && <footer className="flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-3 py-3 dark:border-dark-border dark:bg-dark-card sm:px-5 no-print">
+          {showScheduling && <footer className="order-scheduling-footer flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-3 py-3 dark:border-dark-border dark:bg-dark-card sm:px-5 no-print">
             <button type="button" onClick={() => setShowScheduling(false)} className="flex-1 rounded-lg border border-slate-200 py-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-dark-border dark:text-dark-secondary dark:hover:bg-dark-elevated">Voltar</button>
             <button type="button" onClick={finalizeStageChange}
               disabled={!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
@@ -1587,7 +1607,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
               Confirmar Agendamento
             </button>
           </footer>}
-          {!showScheduling && <footer className="px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
+          {!showScheduling && <footer className="order-actions-footer px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => {
                 const warnings = [];
@@ -1609,14 +1629,14 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
             <div className="flex items-center gap-3">
               {hasChanges && !showScheduling && !isFinished && (
-                <button type="button" onClick={() => { updateOrder(order.id, { diagnosis: localDiagnosis, discount, discountType, notes: localNotes }); setHasChanges(false); }} className="bg-emerald-600 text-white px-3 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest shadow-md hover:bg-emerald-700 transition-all flex items-center gap-1.5 active:scale-95"><Save className="w-3.5 h-3.5" /> Salvar</button>
+                <button type="button" onClick={() => { updateOrder(order.id, { diagnosis: localDiagnosis, discount, discountType, notes: localNotes }); setHasChanges(false); }} className="order-save-button bg-emerald-600 text-white px-3 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest shadow-md hover:bg-emerald-700 transition-all flex items-center gap-1.5 active:scale-95"><Save className="w-3.5 h-3.5" /> Salvar</button>
               )}
               {targetStatus && !showScheduling && !isFinished && (
-                <button type="button" onClick={handleAdvance} className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest shadow-md hover:bg-indigo-700 transition-all flex items-center gap-1.5 active:scale-95">
-                  {order.status === OSStatus.BUDGET ? 'ENVIAR PARA APROVAÇÃO' :
+                <button type="button" onClick={() => mobile && order.status === OSStatus.BUDGET && activeTab !== 'items' ? setActiveTab('items') : handleAdvance()} className="order-advance-button bg-indigo-600 text-white px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest shadow-md hover:bg-indigo-700 transition-all flex items-center gap-1.5 active:scale-95">
+                  {mobile && order.status === OSStatus.BUDGET && activeTab !== 'items' ? 'Ver orçamento' : order.status === OSStatus.BUDGET ? 'ENVIAR PARA APROVAÇÃO' :
                     order.status === OSStatus.APPROVAL ? 'AGENDAR MONTAGEM' :
                       order.status === OSStatus.SCHEDULED ? 'INICIAR MONTAGEM' :
-                        STATUS_CONFIG[targetStatus].label.split(' ')[0]}
+                        order.status === OSStatus.EXECUTION ? 'Finalizar serviço' : STATUS_CONFIG[targetStatus].label.split(' ')[0]}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -1753,7 +1773,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Document Preview Modal */}
       {
         previewDoc && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4 md:p-10" onClick={() => setPreviewDoc(null)}>
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4 md:p-10" onClick={() => setPreviewDoc(null)}>
             <div className="bg-white rounded-2xl w-full max-w-5xl h-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
               <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
                 <div>
@@ -1784,7 +1804,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal de Confirmação de Aprovação */}
       {
         showApprovalModal && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto text-indigo-600">
@@ -1823,7 +1843,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal de Confirmação de Estorno */}
       {
         revertModal && revertModal.isOpen && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center mx-auto text-amber-600">
@@ -1857,7 +1877,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal de Confirmação de Envio (Orçamento) */}
       {
         showBudgetSentModal && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto text-indigo-600">
@@ -1896,7 +1916,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal WhatsApp */}
       {
         whatsappModal.isOpen && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
 
@@ -1965,7 +1985,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal de Alerta Genérico */}
       {
         alertModal && alertModal.isOpen && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${alertModal.type === 'error' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
@@ -1992,7 +2012,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       {/* Modal de Exclusão de Ordem */}
       {
         showDeleteModal && showDeleteModal.isOpen && (
-          <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto text-red-600">
@@ -2039,7 +2059,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       }
       {
         confirmModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setConfirmModal(null)}>
+          <div className="order-suboverlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setConfirmModal(null)}>
             <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
               <div className="p-6 text-center">
                 <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -2066,7 +2086,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
           </div>
         )
       }
-    </>
+    </>, document.body
   );
 };
 

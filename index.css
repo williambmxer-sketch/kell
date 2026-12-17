@@ -662,6 +662,67 @@ html.dark .check-in-dialog .check-in-add-option:hover { background: #505050; }
   .client-modal input { font-size: 16px; }
 }
 
+@media (max-width: 767px) {
+  .mobile-agenda-page { gap: .85rem; padding-bottom: 1.5rem; }
+  .mobile-agenda-controls button { flex-shrink: 0; }
+  .mobile-agenda-controls button:disabled { opacity: .4; cursor: not-allowed; }
+  .mobile-agenda-day { gap: .55rem; padding-top: .85rem; border-top: 1px solid var(--scroll-thumb); }
+  .mobile-agenda-day h2 { display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
+  .mobile-today { border-radius: 1rem; background: #2563eb16; padding: .15rem .45rem; font-weight: 700; }
+  html.dark .mobile-today { color: #93c5fd; }
+  .mobile-agenda-empty { display: grid; gap: .35rem; padding: 1.2rem; border: 1px dashed var(--scroll-thumb); border-radius: .9rem; text-align: center; }
+  .mobile-agenda-empty span { font-size: .85rem; opacity: .7; }
+  .mobile-agenda-entry { border-left: 3px solid #628aab; }
+  .agenda-open-order { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .65rem .85rem; border-radius: .65rem; background: #2563eb; color: white; font-size: .875rem; font-weight: 700; min-height: 44px; }
+
+  .order-modal-overlay { padding: 0 !important; align-items: stretch !important; }
+  .order-details-dialog { width: 100%; height: 100dvh; max-height: 100dvh; max-width: 100%; border: 0; border-radius: 0; }
+  .order-details-dialog > header { padding: max(.8rem, env(safe-area-inset-top)) 1rem .65rem; gap: .5rem; }
+  .order-details-dialog > header h2 { font-size: 1.12rem; overflow-wrap: anywhere; }
+  .order-details-dialog > header button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+  .order-mobile-progress { display: grid; gap: .3rem; padding: .4rem 1rem; flex-shrink: 0; }
+  .order-mobile-progress > span { font-size: .7rem; font-weight: 700; opacity: .75; }
+  .order-mobile-progress > div { display: flex; gap: .25rem; }
+  .order-mobile-progress i { flex: 1; height: 3px; background: var(--scroll-thumb); border-radius: 1rem; }
+  .order-mobile-progress i.is-complete { background: #3979d5; }
+  .order-section-nav { padding-inline: .5rem; scrollbar-width: none; }
+  .order-section-nav::-webkit-scrollbar { display: none; }
+  .order-section-nav button { min-height: 46px; padding: .65rem .7rem; font-size: .72rem; letter-spacing: .02em; }
+  .order-details-dialog > .order-details-content { display: block; overflow-y: auto !important; overflow-x: hidden; padding: 1rem; overscroll-behavior: contain; }
+  .order-details-content :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+  .order-details-content [class~="text-xs"] { font-size: .875rem; }
+  .order-details-content [class~="text-[9px]"] { font-size: .68rem; }
+  .order-details-content #budget-pdf-content { display: flex; flex: none; min-height: 0; gap: .8rem; }
+  .order-details-content .budget-items-scroll { overflow: visible; flex: none; }
+  .budget-items-scroll table, .budget-items-scroll tbody { display: block; width: 100%; }
+  .budget-items-scroll thead { display: none; }
+  .budget-items-scroll tr { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .65rem; padding: .65rem; }
+  .budget-items-scroll td { padding: 0 !important; text-align: left; }
+  .budget-items-scroll td:first-child { flex-basis: 100%; }
+  .budget-items-scroll td:nth-child(4) { margin-left: auto; }
+  .budget-items-scroll td button { opacity: 1 !important; min-width: 36px; min-height: 36px; display: grid; place-items: center; }
+  .budget-items-scroll td button.hidden { display: none; }
+  .order-details-content .budget-controls { grid-template-columns: minmax(0, 1fr); }
+  .schedule-time-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .schedule-time-grid button { min-height: 42px; }
+  .order-actions-footer, .order-scheduling-footer { padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom)); gap: .5rem; }
+  .order-actions-footer > div:last-child { flex: 1; justify-content: flex-end; gap: .4rem; }
+  .order-actions-footer button, .order-scheduling-footer button { min-height: 44px; }
+  .order-actions-footer .order-advance-button { flex: 1; justify-content: center; font-size: .76rem; letter-spacing: 0; text-align: center; text-transform: none; padding-inline: .65rem; }
+  .order-actions-footer .order-advance-button { background: #285fae; color: #fff; }
+  .order-actions-footer .order-advance-button:active { background: #204d8e; }
+  .order-actions-footer:has(.order-save-button):has(.order-advance-button) { display: grid; grid-template-columns: auto 1fr; }
+  .order-actions-footer:has(.order-save-button):has(.order-advance-button) > div:last-child { display: contents; }
+  .order-actions-footer:has(.order-save-button):has(.order-advance-button) .order-save-button { justify-self: end; }
+  .order-actions-footer:has(.order-save-button):has(.order-advance-button) .order-advance-button { grid-column: 1 / -1; }
+  .order-actions-footer:has(.order-advance-button) > div:last-child { min-width: 0; }
+  .order-actions-footer > div:first-child { gap: 0; }
+  .order-actions-footer > div:first-child button { padding: .55rem; }
+  .order-actions-footer > div:first-child .w-px { display: none; }
+  .order-scheduling-footer button { font-size: .8rem; }
+  .order-suboverlay > div { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+}
+
 /* Aviso de instalação */
 .pwa-install-nudge {
   position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 40;
