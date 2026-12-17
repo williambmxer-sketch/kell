@@ -1,11 +1,12 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Archive, Car, Eye, Link2, Pencil, Plus, Search, Trash2, User, UserRoundCheck, UserRoundMinus, Users, X } from 'lucide-react';
+import { Archive, Car, Eye, Link2, Pencil, Trash2, User, UserRoundCheck, UserRoundMinus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
 import { Client, Vehicle } from '../types';
 import ClientModal from './ClientModal';
 import ClientDetailsModal from './ClientDetailsModal';
 import VehicleModal from './VehicleModal';
+import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
 
 const actionClass = 'inline-flex items-center justify-center p-2 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-dark-secondary dark:hover:bg-dark-elevated dark:hover:text-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
 const normalize = (value: string | number | null | undefined) =>
@@ -117,26 +118,14 @@ const Clients: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col p-4 md:p-6 gap-5 overflow-hidden bg-slate-100/50 dark:bg-dark-root/50">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-black text-slate-900 dark:text-dark-text tracking-tight uppercase">Clientes & Frota</h1>
-          <p className="text-slate-500 dark:text-dark-secondary text-[10px] font-bold uppercase tracking-widest">Base de dados unificada</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input type="search" aria-label="Pesquisar clientes e veículos" placeholder="Pesquisa avançada"
-              className="w-full md:w-64 pl-9 pr-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 dark:text-dark-text"
-              value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
-          </div>
-          <button type="button" onClick={() => { setEditingClient(null); setClientModalOpen(true); }}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm">
-            <Plus size={16} /> Novo
-          </button>
-        </div>
+    <div className="flex-1 min-h-0 flex flex-col p-4 md:p-6 gap-3 overflow-hidden bg-slate-100/50 dark:bg-dark-root/50">
+      <header className="shrink-0">
+        <h1 className="text-xl font-black text-slate-900 dark:text-dark-text tracking-tight uppercase">Clientes & Frota</h1>
       </header>
 
+      <div className="registration-list-toolbar">
+        <RegistrationSearch value={searchTerm} onChange={setSearchTerm} placeholder="Buscar cliente ou veículo..." label="Pesquisar clientes e veículos" />
+        <div className="registration-controls">
       <div className="flex flex-wrap items-center gap-2" aria-label="Status dos clientes">
         <button type="button" aria-pressed={view === 'active'} onClick={() => setView('active')}
           className={'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ' + (view === 'active' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary')}>
@@ -146,6 +135,9 @@ const Clients: React.FC = () => {
           className={'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ' + (view === 'inactive' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary')}>
           <Archive size={15} /> Inativos <span className="opacity-75">{inactiveCount}</span>
         </button>
+      </div>
+          <RegistrationAddButton onClick={() => { setEditingClient(null); setClientModalOpen(true); }}>Novo cliente</RegistrationAddButton>
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">

@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
 import { OSStatus, Priority, VehicleCategory, Client, Vehicle, WorkshopOrder } from '../types';
 import { X, Search, Car, User, Plus, ChevronRight, Briefcase, Sparkles, UserCheck, ChevronLeft, ToggleLeft, ToggleRight } from 'lucide-react';
+import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
 
 interface NewOSModalProps {
   onClose: () => void;
@@ -15,6 +16,8 @@ const CHECK_IN_STAGES = [
   { label: 'Prioridade', color: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-300', badge: 'bg-rose-100 dark:bg-rose-950' },
   { label: 'Sintomas', color: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', badge: 'bg-emerald-100 dark:bg-emerald-950' },
 ] as const;
+
+const normalizeVehicleSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   const context = useContext(WorkshopContext);
@@ -37,6 +40,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   const [newVehicleData, setNewVehicleData] = useState({ plate: '', color: '', year: new Date().getFullYear().toString(), model: '' });
 
   const [clientSearch, setClientSearch] = useState('');
+  const [vehicleSearch, setVehicleSearch] = useState('');
   const [gearboxSearch, setGearboxSearch] = useState('');
   const [isRegisteringClient, setIsRegisteringClient] = useState(false);
   const [newClient, setNewClient] = useState<Partial<Client> & { type: 'PRIVATE' | 'COMPANY' }>({
@@ -92,12 +96,16 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
     if (!context || !selectedClient) return [];
     return context.vehicles.filter(v => v.clientId === selectedClient.id);
   }, [context, selectedClient]);
+  const filteredVehicles = useMemo(() => {
+    const query = normalizeVehicleSearch(vehicleSearch);
+    return query ? clientVehicles.filter(v => normalizeVehicleSearch(`${v.plate || ''} ${v.brand || ''} ${v.model || ''}`).includes(query)) : clientVehicles;
+  }, [clientVehicles, vehicleSearch]);
 
   const showingClientList = step === 2 && !isRegisteringClient;
   const showingVehicleList = step === 3 && !!selectedClient && !isCreatingVehicle && clientVehicles.length > 0 && !selectedBrand;
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
-  }, [step, clientSearch, isRegisteringClient, isCreatingVehicle]);
+  }, [step, clientSearch, vehicleSearch, isRegisteringClient, isCreatingVehicle]);
 
   const handleCloseInternal = () => {
     if (conflictData) {
@@ -531,14 +539,16 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                     {serviceType === 'PRIVATE' ? 'Clientes Particulares' : 'Clientes Empresariais'}
                   </p>
-                  <button type="button" onClick={() => { setNewClient(prev => ({ ...prev, type: serviceType })); setIsRegisteringClient(true); }} className="check-in-add-option px-3 py-1.5 border rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5"><Plus size={14} /> Novo cliente</button>
                 </div>
 
-                <div className="relative shrink-0"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input type="text" aria-label="Buscar cliente" placeholder="Buscar cliente..." className="w-full pl-10 pr-4 py-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} /></div>
+                <div className="shrink-0 flex items-center gap-2">
+                  <div className="min-w-0 flex-1"><RegistrationSearch value={clientSearch} onChange={setClientSearch} placeholder="Buscar cliente..." /></div>
+                  <RegistrationAddButton onClick={() => { setNewClient(prev => ({ ...prev, type: serviceType })); setIsRegisteringClient(true); }}>Novo cliente</RegistrationAddButton>
+                </div>
 
                 <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1 pb-2">
                   {filteredClients.map(c => (
-                    <button key={c.id} onClick={() => { setSelectedClient(c); setStep(3); }} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
+                    <button key={c.id} onClick={() => { setSelectedClient(c); setVehicleSearch(''); setStep(3); }} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
                       <div className="flex items-center gap-3">
                         <div className={`check-in-option-icon w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${c.type === 'COMPANY' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-dark-card text-slate-400 dark:text-dark-secondary'}`}>
                           {c.type === 'COMPANY' ? <Briefcase className="w-4 h-4" /> : <User className="w-4 h-4" />}
@@ -568,9 +578,13 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                   <div className="shrink-0 flex items-center justify-between">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Veículos Cadastrados</p>
                   </div>
-                  <button type="button" onClick={() => setIsCreatingVehicle(true)} className="check-in-add-option shrink-0 self-start px-3 py-1.5 border rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5"><Plus size={14} /> Novo veículo</button>
+                  <div className="shrink-0 flex items-center gap-2">
+                  <div className="min-w-0 flex-1"><RegistrationSearch value={vehicleSearch} onChange={setVehicleSearch}
+                    placeholder="Buscar placa, marca ou modelo..." label="Buscar veículo por placa, marca ou modelo" /></div>
+                  <RegistrationAddButton onClick={() => setIsCreatingVehicle(true)}>Novo veículo</RegistrationAddButton>
+                  </div>
                   <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1 pb-2">
-                    {clientVehicles.map(v => (
+                    {filteredVehicles.map(v => (
                       <button key={v.id} onClick={() => selectExistingVehicle(v)} className="check-in-option w-full flex items-center justify-between p-3 rounded-xl border transition-colors text-left group">
                         <div className="flex items-center gap-3">
                           <span className="check-in-option-icon w-8 h-8 shrink-0 rounded-lg flex items-center justify-center"><Car className="w-5 h-5" /></span>
@@ -582,6 +596,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
                         <ChevronRight className="w-4 h-4 text-slate-300 dark:text-dark-muted" />
                       </button>
                     ))}
+                    {filteredVehicles.length === 0 && <p className="text-center text-xs text-slate-400 dark:text-dark-muted py-6">Nenhum veículo encontrado.</p>}
                   </div>
                 </div>
               ) : (

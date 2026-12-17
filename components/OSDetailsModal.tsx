@@ -15,6 +15,7 @@ import VehicleOrderHistory from './VehicleOrderHistory';
 import QuickBudgetItemModal from './QuickBudgetItemModal';
 import BudgetDiscountInput from './BudgetDiscountInput';
 import { groupOrderHistory } from '../utils/orderHistoryPresentation';
+import { findScheduleConflict, nextFreeSchedule, scheduleSegments, workshopDateTime, workshopInstant } from '../utils/mechanicScheduling';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
@@ -91,15 +92,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   }, [activeTab, showScheduling]);
   const [tempMechanicId, setTempMechanicId] = useState(initialOrder.mechanicId || '');
   const [tempDate, setTempDate] = useState(() => {
-    const d = new Date();
-    // If it's past 18:00 (closing time), suggest next day
-    if (d.getHours() >= 18) {
-      d.setDate(d.getDate() + 1);
-    }
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return workshopDateTime(new Date()).date;
   });
   const [tempTime, setTempTime] = useState('');
   const [previewDoc, setPreviewDoc] = useState<OrderDocument | null>(null);
@@ -301,77 +294,38 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   // Find linked gearbox/engine to get assembly time (match by vehicle brand)
   const gearbox = vehicle ? gearboxes.find(e => e.brand.toLowerCase() === vehicle.brand.toLowerCase()) : null;
 
+  const plannedDuration = isRescheduling && order.estimatedDuration
+    ? order.estimatedDuration : gearbox?.assemblyTime ? parseDuration(gearbox.assemblyTime) : 60;
   const timeSlots = useMemo(() => {
-    const slots = [];
-    for (let h = 8; h <= 18; h++) {
-      slots.push(`${h.toString().padStart(2, '0')}:00`);
+    const slots: string[] = [];
+    const dayIndex = new Date(tempDate + 'T12:00:00Z').getUTCDay();
+    const day = settings?.horario_funcionamento?.[['domingo','segunda','terca','quarta','quinta','sexta','sabado'][dayIndex]];
+    if (day?.ativo === false) return slots;
+    const [oh, om] = (day?.inicio || '08:00').split(':').map(Number);
+    const [ch, cm] = (day?.fim || '18:00').split(':').map(Number);
+    for (let minute = oh * 60 + om; minute < ch * 60 + cm; minute += 15) {
+      slots.push(String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0'));
     }
     return slots;
-  }, []);
+  }, [tempDate, settings]);
 
   const subtotalValue = useMemo(() => order.items?.reduce((acc, curr) => acc + (curr.price * curr.quantity), 0) || 0, [order.items]);
   const discountValue = useMemo(() => discountType === 'value' ? discount : (subtotalValue * discount / 100), [subtotalValue, discount, discountType]);
   const totalValue = subtotalValue - discountValue;
 
   const slotStatus = useMemo(() => {
-    if (!tempMechanicId || !tempDate) return {};
-
-    const statusMap: Record<string, { state: 'free' | 'busy' | 'partial_start', startAt?: string }> = {};
-    const dayOrders = orders.filter(o => o.mechanicId === tempMechanicId && o.scheduledDate?.startsWith(tempDate));
-
-    // Helper to Convert HH:MM to minutes
-    const toMins = (t: string) => {
-      const [h, m] = t.split(':').map(Number);
-      return h * 60 + m;
-    };
-
-    timeSlots.forEach(slot => {
-      const slotStart = toMins(slot);
-      const slotEnd = slotStart + 60;
-      let occupiedStart = slotStart;
-      let occupiedEnd = slotStart;
-
-      // Check overlaps
-      let isFullyOccupied = false;
-      let isPartiallyOccupied = false;
-
-      dayOrders.forEach(o => {
-        if (!o.scheduledDate) return;
-        const osTime = o.scheduledDate.split('T')[1].substring(0, 5);
-        const osStart = toMins(osTime);
-        const duration = o.estimatedDuration || 60;
-        const osEnd = osStart + duration;
-
-        // Check Intersection
-        if (osStart < slotEnd && osEnd > slotStart) {
-          // Overlapping
-          if (osStart <= slotStart && osEnd >= slotEnd) {
-            isFullyOccupied = true;
-          } else if (osStart <= slotStart && osEnd > slotStart && osEnd < slotEnd) {
-            // Occupies the beginning of the slot (e.g. 13:00 -> 13:30)
-            if (osEnd - slotStart >= 30) {
-              // At least 30 mins occupied from start
-              isPartiallyOccupied = true;
-              occupiedEnd = Math.max(occupiedEnd, osEnd);
-            }
-          }
-        }
-      });
-
-      if (isFullyOccupied) {
-        statusMap[slot] = { state: 'busy' };
-      } else if (isPartiallyOccupied) {
-        // Assuming 30 min granularity for now as requested
-        statusMap[slot] = { state: 'partial_start', startAt: `${slot.split(':')[0]}:30` };
-      } else {
-        statusMap[slot] = { state: 'free' };
+    const result: Record<string, { state: 'free' | 'busy' }> = {};
+    if (!tempMechanicId || !tempDate) return result;
+    for (const slot of timeSlots) {
+      try {
+        const segments = scheduleSegments(workshopInstant(tempDate, slot), plannedDuration, settings?.horario_funcionamento);
+        result[slot] = { state: findScheduleConflict(segments, orders, tempMechanicId, order.id, settings?.horario_funcionamento) ? 'busy' : 'free' };
+      } catch {
+        result[slot] = { state: 'busy' };
       }
-    });
-
-    return statusMap;
-  }, [orders, tempMechanicId, tempDate, timeSlots]);
-
-
+    }
+    return result;
+  }, [orders, tempMechanicId, tempDate, timeSlots, plannedDuration, settings, order.id]);
   // End of SlotStatus logic
 
   const isFinished = order.status === OSStatus.FINISHED;
@@ -507,221 +461,53 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
   const finalizeStageChange = () => {
     if (!targetStatus && !isRescheduling) return;
-    if (showScheduling && !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)) {
+    if (!showScheduling) { void executeStageChange(); return; }
+    if (!mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)) {
       toast.error('Selecione um mecânico ativo para agendar.');
       return;
     }
-
-    // Conflict Detection
-    if (showScheduling && tempTime && tempDate) {
-      const [y, m, d] = tempDate.split('-').map(Number);
-      const isoDate = tempDate;
-
-      // Check for Past Date/Time
-      const [sH, sMin] = tempTime.split(':').map(Number);
-      const selectedDateTime = new Date(y, m - 1, d, sH, sMin);
-      const now = new Date();
-
-      if (selectedDateTime < now) {
-        setAlertModal({
-          isOpen: true,
-          title: "Horário Inválido",
-          message: `Não é possível agendar para o passado.\nData selecionada: ${selectedDateTime.toLocaleString('pt-BR')}`,
-          type: 'error'
-        });
+    if (!tempDate || !tempTime) { toast.error('Selecione a data e o horário.'); return; }
+    try {
+      const start = workshopInstant(tempDate, tempTime);
+      if (new Date(start).getTime() < Date.now()) {
+        toast.error('Não é possível agendar no passado.');
         return;
       }
-
-      // Current proposed slot
-      const [h, min] = tempTime.split(':').map(Number);
-      const newStart = h * 60 + min;
-      const newDuration = order.estimatedDuration || 60; // Use current estimated duration
-      const newEnd = newStart + newDuration;
-
-      // Find conflicting orders
-      const conflictingOrder = orders.find(o => {
-        // Skip current order
-        if (o.id === order.id) return false;
-        // Check same mechanic
-        if (o.mechanicId !== tempMechanicId) return false;
-        // Check same day
-        if (!o.scheduledDate?.startsWith(isoDate)) return false;
-
-        // Calculate existing order time range
-        const osTime = o.scheduledDate.split('T')[1].substring(0, 5);
-        const [oh, om] = osTime.split(':').map(Number);
-        const osStart = oh * 60 + om;
-        const osDuration = o.estimatedDuration || 60;
-        const osEnd = osStart + osDuration;
-
-        // Check Overlap: (StartA < EndB) && (EndA > StartB)
-        return (newStart < osEnd && newEnd > osStart);
-      });
-
-      if (conflictingOrder) {
-        // Format conflicting time for display
-        const conflictTime = conflictingOrder.scheduledDate!.split('T')[1].substring(0, 5);
-
-        setAlertModal({
-          isOpen: true,
-          title: "⚠️ Conflito de Agendamento",
-          message: `O horário selecionado (${tempTime}) entra em conflito com a OS #${conflictingOrder.id}, que se inicia às ${conflictTime}. \nPor favor, escolha outro horário.`,
-          type: 'error'
-        });
-        return;
-      }
-    }
-
-    // Business Hours Check
-    if (showScheduling && tempTime && tempDate) {
-      // 1. Calculate Day of Week and Config Key
-      const [y, month, d] = tempDate.split('-').map(Number);
-      const dateObj = new Date(y, month - 1, d);
-      const dayIndex = dateObj.getDay(); // 0 = Sunday, 6 = Saturday
-      const daysMap = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-      const dayKey = daysMap[dayIndex];
-      const dayConfig = settings?.horario_funcionamento?.[dayKey];
-
-      // 2. Check if Day is Active (Open)
-      if (dayConfig && !dayConfig.ativo) {
-        setAlertModal({
-          isOpen: true,
-          title: "Oficina Fechada",
-          message: `A oficina não funciona neste dia (${daysMap[dayIndex].charAt(0).toUpperCase() + daysMap[dayIndex].slice(1)}). \nPor favor, selecione um dia útil.`,
-          type: 'error'
-        });
-        return;
-      }
-
-      // 3. Check Time Limits (Opening and Closing)
-      const [h, minute] = tempTime.split(':').map(Number);
-      const startMins = h * 60 + minute; // Absolute minutes in day
-      const duration = order.estimatedDuration || 60;
-      const endMins = startMins + duration;
-
-      // Get configured hours or default
-      const configStart = dayConfig?.inicio || '08:00';
-      const configEnd = dayConfig?.fim || '18:00';
-
-      const [openH, openM] = configStart.split(':').map(Number);
-      const [closeH, closeM] = configEnd.split(':').map(Number);
-      const openMins = openH * 60 + openM;
-      const closeMins = closeH * 60 + closeM;
-
-      if (startMins < openMins) {
-        setAlertModal({
-          isOpen: true,
-          title: "Fora do Horário",
-          message: `O horário selecionado (${tempTime}) é anterior à abertura da oficina (${configStart}).`,
-          type: 'error'
-        });
-        return;
-      }
-
-      if (endMins > closeMins) {
-        // Calculate Overflow
-        const remainingMins = endMins - closeMins;
-
-        // Find Next Business Day
-        const daysMap = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-        let nextDate = new Date(y, month - 1, d);
-        let nextDayConfig = null;
-        let daysAdded = 0;
-
-        // Loop to find next active day (limit 7 days to avoid infinite loop)
-        while (daysAdded < 7) {
-          nextDate.setDate(nextDate.getDate() + 1);
-          daysAdded++;
-          const dayIdx = nextDate.getDay();
-          const dayKey = daysMap[dayIdx];
-          const config = settings?.horario_funcionamento?.[dayKey];
-          if (config && config.ativo) {
-            nextDayConfig = config;
-            break;
-          }
+      const segments = scheduleSegments(start, plannedDuration, settings?.horario_funcionamento);
+      const conflict = findScheduleConflict(segments, orders, tempMechanicId, order.id, settings?.horario_funcionamento);
+      if (conflict) {
+        const next = nextFreeSchedule(start, plannedDuration, settings?.horario_funcionamento, orders, tempMechanicId, order.id);
+        if (next) {
+          const suggestion = workshopDateTime(new Date(next));
+          setTempDate(suggestion.date);
+          setTempTime(suggestion.time);
+          toast.error('Conflito com a OS #' + conflict.id + '. Próximo horário livre selecionado para revisão.');
+        } else {
+          toast.error('Conflito com a OS #' + conflict.id + '. Nenhum horário livre encontrado em 90 dias.');
         }
-
-        if (nextDayConfig) {
-          const nextStartStr = nextDayConfig.inicio || '08:00';
-          const [nsH, nsM] = nextStartStr.split(':').map(Number);
-          const nextStartMins = nsH * 60 + nsM;
-          const nextEndMins = nextStartMins + remainingMins;
-
-          // Format Next End Time
-          const neH = Math.floor(nextEndMins / 60);
-          const neM = nextEndMins % 60;
-          const nextEndStr = `${neH.toString().padStart(2, '0')}:${neM.toString().padStart(2, '0')}`;
-          const nextDateStr = nextDate.toLocaleDateString('pt-BR');
-          const isoNextDate = nextDate.toISOString().split('T')[0];
-
-          // Check Availability for Next Day Segment
-          let isNextSlotBusy = false;
-          // Filter orders for next day & same mechanic
-          const nextDayOrders = orders.filter(o =>
-            o.mechanicId === tempMechanicId &&
-            o.scheduledDate &&
-            o.scheduledDate.startsWith(isoNextDate)
-          );
-
-          // Check for overlaps on next day
-          // Range: [nextStartMins, nextEndMins]
-          nextDayOrders.forEach(o => {
-            const osTime = o.scheduledDate!.split('T')[1].substring(0, 5);
-            const [oh, om] = osTime.split(':').map(Number);
-            const osStart = oh * 60 + om;
-            const osDuration = o.estimatedDuration || 60;
-            const osEnd = osStart + osDuration;
-
-            // Collision logic: (StartA < EndB) and (EndA > StartB)
-            if (osStart < nextEndMins && osEnd > nextStartMins) {
-              isNextSlotBusy = true;
-            }
-          });
-
-          if (isNextSlotBusy) {
-            setConfirmModal({
-              isOpen: true,
-              title: "⚠️ Conflito no Agendamento Dividido",
-              message: `O serviço excede o expediente de hoje e a continuação automática cairia em um horário JÁ OCUPADO.\n\nContinuação: ${nextDateStr} das ${nextStartStr} às ${nextEndStr}.\n\nDeseja agendar mesmo assim (sobrepondo horários)?`,
-              confirmLabel: "Sim, Agendar (Com Conflito)",
-              onConfirm: () => {
-                setConfirmModal(null);
-                executeStageChange();
-              }
-            });
-          } else {
-            setConfirmModal({
-              isOpen: true,
-              title: "Agendamento Dividido",
-              message: `O serviço excede o expediente (${configEnd}).\n\nEle será dividido automaticamente:\n• Hoje: até ${configEnd}\n• Continuação: ${nextDateStr} das ${nextStartStr} às ${nextEndStr}\n\nDeseja confirmar?`,
-              confirmLabel: "Confirmar Divisão",
-              onConfirm: () => {
-                setConfirmModal(null);
-                executeStageChange();
-              }
-            });
-          }
-          return;
-        }
-
-        // Fallback if no next business day found (rare)
+        return;
+      }
+      if (segments.length > 1) {
+        const lines = segments.map(segment => {
+          const date = segment.date.split('-').reverse().join('/');
+          const time = (n: number) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+          return date + ' · ' + time(segment.startMin) + '–' + time(segment.startMin + segment.duration);
+        });
         setConfirmModal({
-          isOpen: true,
-          title: "Horário Limite Excedido",
-          message: `O serviço estimado (${duration}min) ultrapassa o horário de fechamento (${configEnd}).\n\nDeseja agendar mesmo assim?`,
-          onConfirm: () => {
-            setConfirmModal(null);
-            executeStageChange();
-          }
+          isOpen: true, title: 'Agendamento dividido',
+          message: 'O serviço continuará no próximo expediente. Todos os intervalos estão livres.\n\n' + lines.join('\n'),
+          confirmLabel: 'Confirmar agendamento',
+          onConfirm: () => { setConfirmModal(null); void executeStageChange(); }
         });
         return;
       }
+      void executeStageChange();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível validar o horário.');
     }
-
-    executeStageChange();
   };
 
-  const parseDuration = (str?: string) => {
+  function parseDuration(str?: string) {
     if (!str) return 60;
     let minutes = 0;
     const hMatch = str.match(/(\d+)h/);
@@ -729,26 +515,20 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     const mMatch = str.match(/(\d+)min/);
     if (mMatch) minutes += parseInt(mMatch[1]);
     return minutes || 60;
-  };
+  }
 
-  const executeStageChange = () => {
-    if (hasChanges) updateOrder(order.id, { diagnosis: localDiagnosis });
-
+  const executeStageChange = async () => {
     const updateData: Partial<WorkshopOrder> = {};
     if (showScheduling) {
       updateData.mechanicId = tempMechanicId;
-      // Create a Date object in local time (browser's timezone)
-      const [year, month, day] = tempDate.split('-').map(Number);
-      const [hour, minute] = tempTime.split(':').map(Number);
-      const localDate = new Date(year, month - 1, day, hour, minute);
-
-      updateData.scheduledDate = localDate.toISOString();
-
-      // Calculate and save Estimated Duration from Gearbox if available
-      if (gearbox?.assemblyTime) {
-        updateData.estimatedDuration = parseDuration(gearbox.assemblyTime);
-      } else {
-        updateData.estimatedDuration = 60; // Default
+      updateData.scheduledDate = workshopInstant(tempDate, tempTime);
+      updateData.estimatedDuration = plannedDuration;
+      if (targetStatus && !isRescheduling) updateData.status = targetStatus;
+      if (hasChanges) updateData.diagnosis = localDiagnosis;
+      const saved = await updateOrder(order.id, updateData);
+      if (!saved) return;
+      if (targetStatus && !isRescheduling && targetStatus !== order.status) {
+        await addHistoryLog(order.id, 'Mudança de Status', 'Alterado para ' + STATUS_CONFIG[targetStatus].label);
       }
 
       const mechanicName = mechanics.find(m => m.id === tempMechanicId)?.name || 'N/A';
@@ -760,10 +540,14 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       } else {
         addHistoryLog(order.id, 'Agendamento de Montagem', `Agendado para ${formattedDate} às ${tempTime} para o mecânico ${mechanicName}`);
       }
+    } else if (hasChanges) {
+      await updateOrder(order.id, { diagnosis: localDiagnosis });
     }
 
+    if (targetStatus && !showScheduling && !await updateOrderStatus(order.id, targetStatus)) return;
+
     // Financial Integration: Create Transaction on Finish
-    if (targetStatus === OSStatus.FINISHED) {
+    if (!isRescheduling && targetStatus === OSStatus.FINISHED) {
       // Check for existing transaction to avoid duplicates
       const existingTransaction = transactions.find(t => t.orderId === order.id);
 
@@ -795,8 +579,6 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       }
     }
 
-    if (targetStatus) updateOrderStatus(order.id, targetStatus);
-    if (Object.keys(updateData).length > 0) updateOrder(order.id, updateData);
     setIsRescheduling(false);
     onClose();
   };
@@ -1253,7 +1035,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Data Planejada</label>
                     <input
                       type="date"
-                      min={new Date().toISOString().split('T')[0]}
+                      min={workshopDateTime(new Date()).date}
                       className="w-full p-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border/50 rounded-xl text-xs font-bold text-slate-900 dark:text-dark-text focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
                       value={tempDate}
                       onChange={(e) => { setTempDate(e.target.value); setTempTime(''); }}
@@ -1274,32 +1056,23 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                       {timeSlots.map(slot => {
                         const status = slotStatus[slot] || { state: 'free' };
                         const isBusy = status.state === 'busy';
-                        const isPartial = status.state === 'partial_start';
-                        const isSelected = tempTime === slot || (isPartial && tempTime === status.startAt);
+                        const isSelected = tempTime === slot;
 
                         return (
                           <button
                             key={slot}
                             disabled={isBusy}
                             type="button"
-                            onClick={() => setTempTime(isPartial && status.startAt ? status.startAt : slot)}
+                            onClick={() => setTempTime(slot)}
                             className={`
                             py-3 rounded-xl border text-[10px] font-black transition-all flex items-center justify-center gap-1.5 relative overflow-hidden
                             ${isBusy ? 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-900/30 text-red-300 dark:text-red-500 cursor-not-allowed' :
                                 isSelected ? 'bg-indigo-600 border-indigo-700 text-white shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20' :
                                   'bg-slate-50 dark:bg-dark-card border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400'}
                           `}
-                            style={isPartial && !isSelected ? {
-                              background: 'linear-gradient(90deg, #fee2e2 50%, #ffffff 50%)',
-                              borderColor: '#e2e8f0'
-                            } : {}}
                           >
-                            <Clock className={`w-3 h-3 ${isSelected ? 'text-indigo-200' : isPartial && !isSelected ? 'text-slate-400 mix-blend-multiply' : 'text-slate-400 dark:text-dark-muted'}`} />
-                            {isPartial && !isSelected ?
-                              <span className="z-10 flex gap-1"><span className="text-red-300 line-through decoration-red-300">{slot}</span> <span className="text-emerald-600">30min</span></span>
-                              :
-                              slot
-                            }
+                            <Clock className={`w-3 h-3 ${isSelected ? 'text-indigo-200' : 'text-slate-400 dark:text-dark-muted'}`} />
+                            {slot}
                           </button>
                         );
                       })}
@@ -1373,10 +1146,10 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                           <button
                             onClick={() => {
                               setIsRescheduling(true);
-                              setTempDate(order.scheduledDate!.split('T')[0]);
+                              const local = workshopDateTime(new Date(order.scheduledDate!));
+                              setTempDate(local.date);
                               setTempMechanicId(order.mechanicId || '');
-                              const timePart = new Date(order.scheduledDate!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                              setTempTime(timePart);
+                              setTempTime(local.time);
 
                               setShowScheduling(true);
                             }}

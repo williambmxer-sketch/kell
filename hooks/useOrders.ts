@@ -79,23 +79,32 @@ export function useOrders() {
             } catch (err) {
                 console.error('Failed to update status', err);
                 setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: order.status } : o));
-                toast.error('Erro ao atualizar status da OS.');
-                return;
+                const error = err as { code?: string; message?: string };
+                toast.error(error.code === '23P01' || error.code === '22023'
+                    ? error.message || 'Conflito de agendamento.' : 'Erro ao atualizar status da OS.');
+                return false;
             }
             await addHistoryLog(orderId, 'Mudança de Status', `Alterado para ${STATUS_CONFIG[status]?.label || status}`);
         }
+        return !!order;
     };
 
     const updateOrder = async (orderId: string, data: Partial<WorkshopOrder>) => {
         const order = orders.find(o => o.id === orderId);
-        if (!order) return;
-        createAuditLog(orderId, order, data);
+        if (!order) return false;
         setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...data, updatedAt: new Date().toISOString() } : o));
         try {
             await updateOrderService(orderId, data);
+            createAuditLog(orderId, order, data);
+            return true;
         } catch (err) {
             console.error('Failed to update order', err);
-            toast.error('Erro ao salvar alterações na OS.');
+            setOrders(prev => prev.map(o => o.id === orderId ? order : o));
+            const error = err as { code?: string; message?: string };
+            toast.error(error.code === '23P01' || error.code === '22023'
+                ? error.message || 'Horário indisponível.'
+                : 'Erro ao salvar alterações na OS.');
+            return false;
         }
     };
 

@@ -1,7 +1,8 @@
 
 import React, { useState } from 'react';
-import { Settings as SettingsIcon, Shield, Bell, Database, Globe, Sliders, ChevronLeft } from 'lucide-react';
+import { Settings as SettingsIcon, Shield, Bell, Database, Globe, Building, Clock, ChevronLeft } from 'lucide-react';
 import GeneralSettings from './Settings/GeneralSettings';
+import BusinessHoursSettings from './Settings/BusinessHoursSettings';
 import NotificationSettings from './Settings/NotificationSettings';
 import SecuritySettings from './Settings/SecuritySettings';
 import SystemSettings from './Settings/SystemSettings';
@@ -12,7 +13,8 @@ const Settings: React.FC = () => {
   const [activeTab, setActiveTab] = activeTabState;
 
   const categories = [
-    { id: 'general', icon: Sliders, label: 'Geral', desc: 'Configurações básicas do sistema e da oficina.' },
+    { id: 'general', icon: Building, label: 'Empresa', desc: 'Identidade visual, dados cadastrais e endereço.' },
+    { id: 'hours', icon: Clock, label: 'Expediente', desc: 'Dias e horários de funcionamento da oficina.' },
     { id: 'security', icon: Shield, label: 'Segurança', desc: 'Logs de auditoria, senhas e autenticação.' },
     { id: 'notifications', icon: Bell, label: 'Notificações', desc: 'Alertas de estoque, WhatsApp e lembretes.' },
     { id: 'backup', icon: Database, label: 'Config. do Sistema', desc: 'Exportação de dados e sincronização.' },
@@ -23,6 +25,8 @@ const Settings: React.FC = () => {
     switch (activeTab) {
       case 'general':
         return <GeneralSettings />;
+      case 'hours':
+        return <BusinessHoursSettings />;
       case 'security':
         return <SecuritySettings />;
       case 'notifications':
@@ -65,7 +69,8 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 p-8 space-y-8 overflow-y-auto bg-slate-50 dark:bg-dark-primary">
+    <div className="flex-1 p-4 sm:p-8 overflow-y-auto bg-slate-50 dark:bg-dark-primary">
+      <div className={activeTab === 'general' || activeTab === 'hours' ? 'settings-detail' : 'space-y-8'}>
       <header className="flex items-center gap-4">
         {activeTab && (
           <button
@@ -88,6 +93,7 @@ const Settings: React.FC = () => {
       </header>
 
       {renderContent()}
+      </div>
     </div>
   );
 };

@@ -132,6 +132,8 @@ export const mapPaymentMethodFromDB = (pm: any): PaymentMethod => ({
 
 export const mapSettingsFromDB = (data: any): WorkshopSettings => ({
     ...data,
+    horario_funcionamento: typeof data.horario_funcionamento === 'string'
+        ? JSON.parse(data.horario_funcionamento) : data.horario_funcionamento,
     whatsappMessageTemplate: data.whatsapp_message_template,
     authTermTemplate: data.auth_term_template,
     theme: data.tema,

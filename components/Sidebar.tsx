@@ -5,6 +5,7 @@ import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
 import { useTenantSelection } from './TenantGate';
+import CompanyLogo from './CompanyLogo';
 
 const navItems = [
   { to: '/dashboard', imgSrc: '/icon/kanban.png', label: 'Dashboard' },
@@ -28,9 +29,8 @@ const Sidebar: React.FC = () => {
       <div className="sidebar-main">
         <div className="sidebar-brand">
           <span className="sidebar-brand-icon">
-            {settings?.logo_url
-              ? <img src={settings.logo_url} alt="Logo" />
-              : <SettingsIcon className="w-7 h-7" />}
+            <CompanyLogo src={settings?.logo_url} alt="Logo"
+              fallback={<SettingsIcon className="w-7 h-7" />} />
           </span>
           <span className="sidebar-label sidebar-company" title={companyName} aria-hidden={isCollapsed}>{companyName}</span>
         </div>

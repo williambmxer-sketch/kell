@@ -1,11 +1,12 @@
 
 import React, { useContext, useState } from 'react';
 import { WorkshopContext } from '../App';
-import { Search, AlertTriangle, Package, TrendingUp, Plus, Settings2, Cpu, Trash2, Edit3, X, Save, Clock, CreditCard, FileText, Wrench } from 'lucide-react';
+import { AlertTriangle, Package, TrendingUp, Settings2, Cpu, Trash2, Edit3, X, Save, Clock, CreditCard, FileText, Wrench } from 'lucide-react';
 import { InventoryItem, Service, Gearbox, PaymentMethod } from '../types';
 import GearboxReport from './Reports/GearboxReport';
 import MechanicsPanel from './MechanicsPanel';
 import MechanicModal from './MechanicModal';
+import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
 
 const Inventory: React.FC = () => {
   const context = useContext(WorkshopContext);
@@ -75,58 +76,6 @@ const Inventory: React.FC = () => {
         <div className="min-w-0 xl:flex-1">
           <h2 className="text-2xl font-black text-slate-900 dark:text-dark-text uppercase tracking-tight transition-colors">Catálogo Mestre</h2>
           <p className="text-slate-500 dark:text-dark-secondary text-sm font-semibold uppercase tracking-widest text-[10px]">Gestão técnica de componentes, câmbios e marcas.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 lg:gap-3 xl:shrink-0">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder={`Filtrar ${activeTab === 'parts' ? 'peças' : activeTab === 'services' ? 'serviços' : activeTab === 'gearboxes' ? 'câmbios' : activeTab === 'payment-methods' ? 'pagamento' : activeTab === 'mechanics' ? 'mecânicos' : 'marcas'}...`}
-              className="pl-10 pr-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-[11px] w-48 xl:w-64 focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-900 dark:text-dark-text placeholder-slate-400"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          {activeTab === 'gearboxes' && (
-            <>
-              <select
-                value={selectedBrand}
-                onChange={(e) => setSelectedBrand(e.target.value)}
-                className="px-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-[11px] focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-700 dark:text-dark-text uppercase"
-              >
-                <option value="">Todas as Marcas</option>
-                {brands.map(b => (
-                  <option key={b.id} value={b.name}>{b.name}</option>
-                ))}
-              </select>
-
-              <div className="h-6 w-px bg-slate-200 dark:bg-dark-elevated mx-2"></div>
-
-              <input
-                type="month"
-                value={reportMonth}
-                onChange={(e) => setReportMonth(e.target.value)}
-                className="px-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-[11px] focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-700 dark:text-dark-text uppercase"
-              />
-
-              <button
-                onClick={() => setShowReport(true)}
-                className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all"
-              >
-                <FileText className="w-4 h-4" />
-                Relatório
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => handleOpenModal()}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-indigo-100 dark:shadow-indigo-900/20 active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            {activeTab === 'mechanics' ? 'Novo mecânico' : 'Novo Registro'}
-          </button>
         </div>
       </header>
 
@@ -205,6 +154,47 @@ const Inventory: React.FC = () => {
           </button>
         </div>
 
+        <div className="registration-list-toolbar catalog-list-toolbar">
+        <div className="registration-controls">
+          {activeTab === 'gearboxes' && (
+            <>
+              <select
+                value={selectedBrand}
+                onChange={(e) => setSelectedBrand(e.target.value)}
+                className="px-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-[11px] focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-700 dark:text-dark-text uppercase"
+              >
+                <option value="">Todas as Marcas</option>
+                {brands.map(b => (
+                  <option key={b.id} value={b.name}>{b.name}</option>
+                ))}
+              </select>
+
+              <div className="h-6 w-px bg-slate-200 dark:bg-dark-elevated mx-2"></div>
+
+              <input
+                type="month"
+                value={reportMonth}
+                onChange={(e) => setReportMonth(e.target.value)}
+                className="px-4 py-2.5 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl text-[11px] focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-sm font-bold text-slate-700 dark:text-dark-text uppercase"
+              />
+
+              <button
+                onClick={() => setShowReport(true)}
+                className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all"
+              >
+                <FileText className="w-4 h-4" />
+                Relatório
+              </button>
+            </>
+          )}
+
+          <RegistrationSearch value={searchTerm} onChange={setSearchTerm}
+            placeholder={`Buscar ${activeTab === 'parts' ? 'peças' : activeTab === 'services' ? 'serviços' : activeTab === 'gearboxes' ? 'câmbios' : activeTab === 'payment-methods' ? 'pagamentos' : activeTab === 'mechanics' ? 'mecânicos' : 'marcas'}...`} />
+          <RegistrationAddButton onClick={() => handleOpenModal()}>
+            {activeTab === 'parts' ? 'Nova peça' : activeTab === 'services' ? 'Novo serviço' : activeTab === 'gearboxes' ? 'Novo câmbio' : activeTab === 'payment-methods' ? 'Novo pagamento' : activeTab === 'mechanics' ? 'Novo mecânico' : 'Nova marca'}
+          </RegistrationAddButton>
+        </div>
+        </div>
         {activeTab === 'mechanics' ? (
           <MechanicsPanel searchTerm={searchTerm} onEdit={handleOpenModal} />
         ) : (

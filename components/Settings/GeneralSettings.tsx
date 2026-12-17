@@ -1,285 +1,154 @@
-
-import React, { useState, useEffect, useRef } from 'react';
-import { Upload, Save, Building, Clock, MapPin, Phone, Mail, FileText, Check, Loader2 } from 'lucide-react';
-import { WorkshopSettings } from '../../types';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Building, Camera, MapPin, UserRound } from 'lucide-react';
+import { toast } from 'sonner';
 import { WorkshopContext } from '../../App';
-import { fetchSettings, updateSettings, uploadLogo } from '../../services/supabase';
-
-const DAYS = [
-    { key: 'segunda', label: 'Segunda-feira' },
-    { key: 'terca', label: 'Terça-feira' },
-    { key: 'quarta', label: 'Quarta-feira' },
-    { key: 'quinta', label: 'Quinta-feira' },
-    { key: 'sexta', label: 'Sexta-feira' },
-    { key: 'sabado', label: 'Sábado' },
-    { key: 'domingo', label: 'Domingo' }
-];
+import { uploadLogo } from '../../services/supabase';
+import { WorkshopSettings } from '../../types';
+import { SettingsField, SettingsSaveButton, settingsInput, settingsPanel, useSaveSettings } from './SettingsSection';
+import CompanyLogo from '../CompanyLogo';
 
 const GeneralSettings: React.FC = () => {
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
+    const { settings } = useContext(WorkshopContext);
+    const [draft, setDraft] = useState<WorkshopSettings>(() => settings!);
     const [logoFile, setLogoFile] = useState<File | null>(null);
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
-    const [settings, setSettings] = useState<WorkshopSettings>({
-        id: 'geral',
-        horario_funcionamento: DAYS.reduce((acc, day) => ({
-            ...acc, [day.key]: { ativo: true, inicio: '08:00', fim: '18:00' }
-        }), {})
-    });
-
-    const [saveSuccess, setSaveSuccess] = useState(false);
+    const [preview, setPreview] = useState<string>();
+    const inputRef = useRef<HTMLInputElement>(null);
+    const { save, saving, saved, setSaved } = useSaveSettings();
+    const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
-        loadSettings();
-    }, []);
+        if (!logoFile) {
+            setPreview(undefined);
+            return;
+        }
+        const url = URL.createObjectURL(logoFile);
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [logoFile]);
 
-    const loadSettings = async () => {
+    const change = (key: keyof WorkshopSettings, value: string) => {
+        setDraft(previous => ({ ...previous, [key]: value }));
+        setSaved(false);
+    };
+
+    const lookupCep = async () => {
+        const cep = draft.cep?.replace(/\D/g, '');
+        if (cep?.length !== 8) return;
         try {
-            const data = await fetchSettings();
-            if (data) {
-                // Ensure default structure for hours if missing
-                const defaultHours = DAYS.reduce((acc, day) => ({
-                    ...acc, [day.key]: { ativo: true, inicio: '08:00', fim: '18:00' }
-                }), {});
-
-                // Robust handling for horario_funcionamento (string or object)
-                let fetchedHours = data.horario_funcionamento || {};
-
-                // If it comes as a string (Supabase sometimes does this for JSONB), valid parse it
-                if (typeof fetchedHours === 'string') {
-                    try {
-                        fetchedHours = JSON.parse(fetchedHours);
-                    } catch (e) {
-                        console.error("Error parsing horario_funcionamento JSON:", e);
-                        fetchedHours = {};
-                    }
-                }
-
-                setSettings({
-                    ...data,
-                    horario_funcionamento: { ...defaultHours, ...fetchedHours }
-                });
+            const response = await fetch('https://viacep.com.br/ws/' + cep + '/json/');
+            if (!response.ok) throw new Error('Consulta de CEP indisponível');
+            const address = await response.json();
+            if (!address.erro) {
+                setDraft(previous => previous.cep?.replace(/\D/g, '') === cep ? {
+                    ...previous,
+                    endereco: address.logradouro || previous.endereco,
+                    bairro: address.bairro || previous.bairro,
+                    cidade: address.localidade || previous.cidade,
+                    estado: address.uf || previous.estado
+                } : previous);
+                setSaved(false);
             }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setIsLoading(false);
+        } catch {
+            toast.error('Não foi possível consultar o CEP.');
         }
     };
 
-    const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
-            setLogoFile(file);
-            setPreviewUrl(URL.createObjectURL(file));
-        }
-    };
-
-    const handleCepBlur = async () => {
-        const cep = settings.cep?.replace(/\D/g, '');
-        if (cep?.length === 8) {
+    const submit = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!draft) return;
+        let logoUrl = draft.logo_url;
+        if (logoFile) {
+            setUploading(true);
             try {
-                const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-                const data = await res.json();
-                if (!data.erro) {
-                    setSettings(prev => ({
-                        ...prev,
-                        endereco: data.logradouro,
-                        bairro: data.bairro,
-                        cidade: data.localidade,
-                        estado: data.uf
-                    }));
-                }
+                const result = await uploadLogo(logoFile);
+                if (!result.url) throw new Error(result.error || 'Falha no upload');
+                logoUrl = result.url;
             } catch (error) {
-                console.error("CEP error", error);
+                console.error(error);
+                toast.error('Não foi possível enviar a logo.');
+                return;
+            } finally {
+                setUploading(false);
             }
+        }
+        const changes = {
+            nome_oficina: draft.nome_oficina, cnpj: draft.cnpj, telefone: draft.telefone,
+            email: draft.email, cep: draft.cep, endereco: draft.endereco, numero: draft.numero,
+            bairro: draft.bairro, cidade: draft.cidade, estado: draft.estado,
+            ...(logoFile ? { logo_url: logoUrl, logo_load_failed: false } : {})
+        };
+        if (await save(changes)) {
+            setDraft(previous => ({ ...previous, ...changes }));
+            setLogoFile(null);
+            if (inputRef.current) inputRef.current.value = '';
         }
     };
 
+    if (!draft) return <p>Configuração da oficina indisponível.</p>;
+    const field = (key: keyof WorkshopSettings, label: string, options: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
+        <SettingsField label={label}>
+            <input {...options} className={settingsInput} value={String(draft[key] ?? '')}
+                onChange={event => change(key, event.target.value)} />
+        </SettingsField>;
 
-
-    // Update global context when settings change locally (after save)
-    const context = React.useContext(WorkshopContext);
-
-    // Modification: Sync with global context on save
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsSaving(true);
-        setSaveSuccess(false);
-        try {
-            let logoUrl = settings.logo_url;
-
-            if (logoFile) {
-                const { url, error } = await uploadLogo(logoFile);
-                if (url) {
-                    logoUrl = url;
-                } else {
-                    alert(`Erro ao fazer upload: ${error || 'Erro desconhecido'}`);
-                    setIsSaving(false);
-                    return;
-                }
-            }
-
-            const updatedSettings = { ...settings, logo_url: logoUrl, logo_load_failed: logoFile ? false : settings.logo_load_failed };
-            await updateSettings(updatedSettings);
-            setSettings(updatedSettings);
-
-            // Update global context to reflect changes in Sidebar immediately
-            if (context?.setSettings) {
-                context.setSettings(updatedSettings);
-            }
-
-            setSaveSuccess(true);
-            setTimeout(() => setSaveSuccess(false), 3000);
-
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    if (isLoading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-indigo-600" /></div>;
-
-    const inputClass = "w-full p-2.5 bg-slate-50 dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-medium text-slate-700 dark:text-dark-text";
-    const labelClass = "text-[10px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1 mb-1 block";
-
-    return (
-        <form onSubmit={handleSubmit} className="space-y-8 animate-fade-in">
-            {/* Branding */}
-            <section className="bg-white dark:bg-dark-card p-6 rounded-2xl border border-slate-200 dark:border-dark-border shadow-sm">
-                <h3 className="text-sm font-black text-slate-900 dark:text-dark-text uppercase tracking-tight mb-4 flex items-center gap-2">
-                    <Building className="w-4 h-4 text-indigo-500" /> Identidade Visual
-                </h3>
-                <div className="flex items-center gap-6">
-                    <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-24 h-24 rounded-full bg-slate-100 dark:bg-dark-elevated border-2 border-dashed border-slate-300 dark:border-dark-border-strong flex items-center justify-center cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all overflow-hidden relative group"
-                    >
-                        {(previewUrl || settings.logo_url) ? (
-                            <img src={previewUrl || settings.logo_url} alt="Logo" className="w-full h-full object-cover" />
-                        ) : (
-                            <Upload className="w-8 h-8 text-slate-400 group-hover:text-indigo-500" />
-                        )}
-                        <input type="file" ref={fileInputRef} onChange={handleLogoChange} accept="image/*" className="hidden" />
+    return <form onSubmit={submit} className="company-settings">
+        <div className={settingsPanel + ' company-form-panel'}>
+            <section>
+                <div className="company-logo-row">
+                    <button type="button" className="company-logo-trigger" onClick={() => inputRef.current?.click()}
+                        aria-label="Alterar logo da oficina" title="Alterar logo">
+                        <span className="company-logo-preview">
+                            <CompanyLogo src={preview || draft.logo_url} className="company-logo-image"
+                                fallback={<Building className="h-8 w-8 text-slate-400" />} />
+                        </span>
+                        <span className="company-logo-camera" aria-hidden="true"><Camera size={15} /></span>
+                    </button>
+                    <div className="company-logo-description">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-dark-text">Logo da oficina</h3>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-dark-secondary">
+                            {logoFile ? 'Nova imagem selecionada. Salve para confirmar.' : 'Clique na imagem para alterar · PNG ou JPG, 512 × 512 px'}
+                        </p>
                     </div>
-                    <div className="flex-1">
-                        <h4 className="font-bold text-slate-900 dark:text-dark-text">Logo da Oficina</h4>
-                        <p className="text-xs text-slate-500 mt-1">Recomendado: 512x512px (PNG ou JPG).</p>
-                        <p className="text-xs text-slate-500">Clique para alterar.</p>
-                    </div>
+                    <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={event => {
+                        const file = event.target.files?.[0];
+                        if (file) { setLogoFile(file); setSaved(false); }
+                    }} />
                 </div>
             </section>
-
-            {/* Basic Info */}
-            <section className="bg-white dark:bg-dark-card p-6 rounded-2xl border border-slate-200 dark:border-dark-border shadow-sm">
-                <h3 className="text-sm font-black text-slate-900 dark:text-dark-text uppercase tracking-tight mb-4 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-indigo-500" /> Dados Cadastrais
+            <section>
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-dark-text">
+                    <UserRound className="h-4 w-4 text-indigo-500" /> Dados da empresa
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div><label className={labelClass}>Nome da Oficina</label><input required className={inputClass} value={settings.nome_oficina || ''} onChange={e => setSettings({ ...settings, nome_oficina: e.target.value })} /></div>
-                    <div><label className={labelClass}>CNPJ</label><input className={inputClass} value={settings.cnpj || ''} onChange={e => setSettings({ ...settings, cnpj: e.target.value })} /></div>
-                    <div><label className={labelClass}>Telefone / WhatsApp</label><input className={inputClass} value={settings.telefone || ''} onChange={e => setSettings({ ...settings, telefone: e.target.value })} /></div>
-                    <div><label className={labelClass}>Email de Contato</label><input className={inputClass} value={settings.email || ''} onChange={e => setSettings({ ...settings, email: e.target.value })} /></div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {field('nome_oficina', 'Nome da oficina', { required: true })}
+                    {field('cnpj', 'CNPJ')}
+                    {field('telefone', 'Telefone / WhatsApp', { type: 'tel' })}
+                    {field('email', 'E-mail de contato', { type: 'email' })}
                 </div>
             </section>
-
-            {/* Address */}
-            <section className="bg-white dark:bg-dark-card p-6 rounded-2xl border border-slate-200 dark:border-dark-border shadow-sm">
-                <h3 className="text-sm font-black text-slate-900 dark:text-dark-text uppercase tracking-tight mb-4 flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-indigo-500" /> Endereço
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div><label className={labelClass}>CEP</label><input className={inputClass} value={settings.cep || ''} onChange={e => setSettings({ ...settings, cep: e.target.value })} onBlur={handleCepBlur} placeholder="00000-000" /></div>
-                    <div className="md:col-span-3"><label className={labelClass}>Endereço</label><input className={inputClass} value={settings.endereco || ''} onChange={e => setSettings({ ...settings, endereco: e.target.value })} /></div>
-                    <div><label className={labelClass}>Número</label><input className={inputClass} value={settings.numero || ''} onChange={e => setSettings({ ...settings, numero: e.target.value })} /></div>
-                    <div><label className={labelClass}>Bairro</label><input className={inputClass} value={settings.bairro || ''} onChange={e => setSettings({ ...settings, bairro: e.target.value })} /></div>
-                    <div><label className={labelClass}>Cidade</label><input className={inputClass} value={settings.cidade || ''} onChange={e => setSettings({ ...settings, cidade: e.target.value })} /></div>
-                    <div><label className={labelClass}>Estado</label><input className={inputClass} value={settings.estado || ''} onChange={e => setSettings({ ...settings, estado: e.target.value })} maxLength={2} /></div>
+        <section>
+            <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-dark-text">
+                <MapPin className="h-4 w-4 text-indigo-500" /> Endereço
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-4">
+                <SettingsField label="CEP">
+                    <input className={settingsInput} value={draft.cep || ''} placeholder="00000-000"
+                        onChange={event => change('cep', event.target.value)} onBlur={lookupCep} />
+                </SettingsField>
+                <div className="sm:col-span-3">{field('endereco', 'Logradouro')}</div>
+                {field('numero', 'Número')}
+                {field('bairro', 'Bairro')}
+                <div className="sm:col-span-2 sm:grid sm:grid-cols-[minmax(0,1fr)_80px] sm:gap-4">
+                    {field('cidade', 'Cidade')}
+                    {field('estado', 'UF', { maxLength: 2 })}
                 </div>
-            </section>
-
-            {/* Business Hours */}
-            <section className="bg-white dark:bg-dark-card p-6 rounded-2xl border border-slate-200 dark:border-dark-border shadow-sm">
-                <h3 className="text-sm font-black text-slate-900 dark:text-dark-text uppercase tracking-tight mb-4 flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-indigo-500" /> Horário de Funcionamento
-                </h3>
-                <div className="space-y-3">
-                    {DAYS.map(day => {
-                        const dayConfig = settings.horario_funcionamento?.[day.key] || { ativo: false, inicio: '', fim: '' };
-                        return (
-                            <div key={day.key} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-dark-primary rounded-xl border border-slate-100 dark:border-dark-border">
-                                <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-6 rounded-full flex items-center transition-colors p-1 cursor-pointer ${dayConfig.ativo ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-dark-border-strong justify-start'}`}
-                                        onClick={() => setSettings(prev => ({
-                                            ...prev,
-                                            horario_funcionamento: {
-                                                ...prev.horario_funcionamento,
-                                                [day.key]: { ...dayConfig, ativo: !dayConfig.ativo }
-                                            }
-                                        }))}
-                                    >
-                                        <div className="w-4 h-4 rounded-full bg-white shadow-sm"></div>
-                                    </div>
-                                    <span className="text-xs font-bold text-slate-700 dark:text-dark-secondary uppercase w-24">{day.label}</span>
-                                </div>
-
-                                {dayConfig.ativo ? (
-                                    <div className="flex items-center gap-2">
-                                        <input type="time" className="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-lg px-2 py-1 text-xs outline-none focus:border-indigo-500 text-slate-700 dark:text-dark-text"
-                                            value={dayConfig.inicio}
-                                            onChange={e => setSettings(prev => ({
-                                                ...prev, horario_funcionamento: { ...prev.horario_funcionamento, [day.key]: { ...dayConfig, inicio: e.target.value } }
-                                            }))}
-                                        />
-                                        <span className="text-slate-400 text-xs">até</span>
-                                        <input type="time" className="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-lg px-2 py-1 text-xs outline-none focus:border-indigo-500 text-slate-700 dark:text-dark-text"
-                                            value={dayConfig.fim}
-                                            onChange={e => setSettings(prev => ({
-                                                ...prev, horario_funcionamento: { ...prev.horario_funcionamento, [day.key]: { ...dayConfig, fim: e.target.value } }
-                                            }))}
-                                        />
-                                    </div>
-                                ) : (
-                                    <span className="text-xs text-slate-400 italic">Fechado</span>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            </section>
-
-            <div className="flex justify-end pt-4">
-                <button
-                    type="submit"
-                    disabled={isSaving}
-                    className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-50 ${saveSuccess
-                        ? 'bg-green-600 hover:bg-green-700 text-white'
-                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                        }`}
-                >
-                    {isSaving ? (
-                        <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Salvando...
-                        </>
-                    ) : saveSuccess ? (
-                        <>
-                            <Check className="w-4 h-4" />
-                            Salvo com sucesso!
-                        </>
-                    ) : (
-                        <>
-                            <Save className="w-4 h-4" />
-                            Salvar Configurações
-                        </>
-                    )}
-                </button>
             </div>
-        </form>
-    );
+        </section>
+        </div>
+        <div className="flex justify-end">
+            <SettingsSaveButton saving={saving || uploading} saved={saved} />
+        </div>
+    </form>;
 };
 
 export default GeneralSettings;

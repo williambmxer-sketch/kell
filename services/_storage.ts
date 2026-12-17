@@ -26,6 +26,16 @@ const parseReference = (value: string): { bucket: Bucket; path: string } | null 
     }
 };
 
+// Read private images with the current authenticated session. Signed URLs may
+// have expired while the application remained open.
+export const downloadStorageImage = async (value: string): Promise<Blob | null> => {
+    const ref = parseReference(value);
+    if (!ref) return null;
+    const { data, error } = await supabase.storage.from(ref.bucket).download(ref.path);
+    if (error) throw error;
+    return data;
+};
+
 export const storedReference = (value: string | null | undefined) => {
     if (!value) return value;
     const ref = parseReference(value);

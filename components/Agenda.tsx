@@ -8,6 +8,7 @@ import { AgendaSlot } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
 import AgendaOrderDetails from './AgendaOrderDetails';
 import AgendaOrderTooltip from './AgendaOrderTooltip';
+import { scheduleSegments, workshopDateTime } from '../utils/mechanicScheduling';
 
 type ViewMode = 'day' | 'week';
 
@@ -52,14 +53,11 @@ const Agenda: React.FC = () => {
     return { businessStartHour: start, businessDayMinutes: totalMinutes, hours: hoursArr };
   }, [settings]);
 
-  const [currentDate, setCurrentDate] = useState(() => {
-    const d = new Date();
-    // If it's past 18:00 (closing time), start on next day
-    if (d.getHours() >= 18) {
-      d.setDate(d.getDate() + 1);
-    }
-    return d;
-  });
+  const workshopToday = () => {
+    const [year, month, day] = workshopDateTime(new Date()).date.split('-').map(Number);
+    return new Date(year, month - 1, day, 12);
+  };
+  const [currentDate, setCurrentDate] = useState(workshopToday);
   const [viewMode, setViewMode] = useState<ViewMode>('day');
   const [mechanicFilter, setMechanicFilter] = useState<string>('all');
   const activeMechanics = useMemo(() => mechanics.filter(mechanic => mechanic.active), [mechanics]);
@@ -103,11 +101,7 @@ const Agenda: React.FC = () => {
   };
 
   const goToToday = () => {
-    const d = new Date();
-    if (d.getHours() >= 18) {
-      d.setDate(d.getDate() + 1);
-    }
-    setCurrentDate(d);
+    setCurrentDate(workshopToday());
   };
 
   const monthYearLabel = useMemo(() => {
@@ -147,7 +141,7 @@ const Agenda: React.FC = () => {
   }, [currentDate, settings]);
 
   const isToday = (date: Date) => {
-    const today = new Date();
+    const today = workshopToday();
     return date.getDate() === today.getDate() &&
       date.getMonth() === today.getMonth() &&
       date.getFullYear() === today.getFullYear();
@@ -157,92 +151,19 @@ const Agenda: React.FC = () => {
 
   type OrderSegment = AgendaSlot;
 
-  // --- Multi-Day / Split Logic Start ---
-
   const processOrdersForView = useMemo(() => {
-    const segments: OrderSegment[] = [];
-
+    const segments: AgendaSlot[] = [];
     orders.forEach(order => {
-      if (!order.scheduledDate || !order.estimatedDuration) return;
-
-      // Parse Start
-      const [datePart, timePart] = order.scheduledDate.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      const [h, min] = timePart.split(':').map(Number);
-
-      let currentScanDate = new Date(y, m - 1, d);
-      let remainingDuration = order.estimatedDuration;
-      let isFirstSegment = true;
-      let currentStartMin = h * 60 + min;
-
-      // Safety limit: max 7 days split to avoid infinite loops
-      let dayCount = 0;
-
-      while (remainingDuration > 0 && dayCount < 7) {
-        const daysMap = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
-        const dayIdx = currentScanDate.getDay();
-        const dayKey = daysMap[dayIdx];
-        const dayConfig = settings?.horario_funcionamento?.[dayKey];
-
-        // If day is closed/inactive, just skip to next day? 
-        // Logic: if it's the START day and it's closed, that's an anomaly, but let's assume valid start.
-        // If it's a CONTINUATION day and closed, skip it.
-
-        const isActive = dayConfig?.ativo !== false; // Default active if config missing
-
-        if (!isActive) {
-          // Skip to next day
-          currentScanDate.setDate(currentScanDate.getDate() + 1);
-          dayCount++;
-          // Start next day at opening time
-          currentStartMin = -1; // Flag to reset
-          continue;
-        }
-
-        const configStart = dayConfig?.inicio || '08:00';
-        const configEnd = dayConfig?.fim || '18:00';
-        const [openH, openM] = configStart.split(':').map(Number);
-        const [closeH, closeM] = configEnd.split(':').map(Number);
-        const openMins = openH * 60 + openM;
-        const closeMins = closeH * 60 + closeM;
-
-        // If this is a continuation (or first day but start < open), clamp start
-        if (currentStartMin < openMins) currentStartMin = openMins;
-
-        // Calculate available time today
-        const availableMins = Math.max(0, closeMins - currentStartMin);
-
-        if (availableMins > 0) {
-          const consumed = Math.min(remainingDuration, availableMins);
-
-          const sY = currentScanDate.getFullYear();
-          const sM = String(currentScanDate.getMonth() + 1).padStart(2, '0');
-          const sD = String(currentScanDate.getDate()).padStart(2, '0');
-          const segmentDateStr = `${sY}-${sM}-${sD}`;
-
-          segments.push({
-            order: order,
-            date: segmentDateStr,
-            startMin: currentStartMin,
-            duration: consumed,
-            isSpillover: !isFirstSegment
-          });
-
-          remainingDuration -= consumed;
-        }
-
-        // Prep for next day
-        currentScanDate.setDate(currentScanDate.getDate() + 1);
-        currentStartMin = -1; // usage of -1 will trigger reset to openMins in next loop
-        isFirstSegment = false;
-        dayCount++;
+      if (!order.scheduledDate || ![OSStatus.SCHEDULED, OSStatus.EXECUTION, OSStatus.FINISHED].includes(order.status)) return;
+      try {
+        scheduleSegments(order.scheduledDate, order.estimatedDuration, settings?.horario_funcionamento, false)
+          .forEach(segment => segments.push({ order, ...segment }));
+      } catch (error) {
+        console.error('Agendamento inválido na OS', order.id, error);
       }
     });
-
     return segments;
   }, [orders, settings]);
-
-  // --- Multi-Day / Split Logic End ---
 
 
   return (
@@ -390,9 +311,9 @@ const Agenda: React.FC = () => {
                           // Text Label Time Range
                           const endMin = segment.startMin + segment.duration;
                           const startH = Math.floor(segment.startMin / 60);
-                          const startM = segment.startMin % 60;
+                          const startM = Math.floor(segment.startMin % 60);
                           const endH = Math.floor(endMin / 60);
-                          const endM = endMin % 60;
+                          const endM = Math.floor(endMin % 60);
                           const timeRange = `${startH.toString().padStart(2, '0')}:${startM.toString().padStart(2, '0')} - ${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
 
                           const isFinished = activeOrder.status === OSStatus.FINISHED;
