@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Archive, Car, Eye, Link2, Pencil, Trash2, User, UserRoundCheck, UserRoundMinus, Users, X } from 'lucide-react';
+import { Archive, Car, ChevronRight, Eye, Link2, Pencil, Trash2, User, UserRoundCheck, UserRoundMinus, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { WorkshopContext } from '../App';
 import { Client, Vehicle } from '../types';
@@ -7,12 +7,14 @@ import ClientModal from './ClientModal';
 import ClientDetailsModal from './ClientDetailsModal';
 import VehicleModal from './VehicleModal';
 import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
+import { useMobileLayout } from '../hooks/useMobileLayout';
 
 const actionClass = 'inline-flex items-center justify-center p-2 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-dark-secondary dark:hover:bg-dark-elevated dark:hover:text-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
 const normalize = (value: string | number | null | undefined) =>
   String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const Clients: React.FC = () => {
+  const mobile = useMobileLayout();
   const context = useContext(WorkshopContext);
   const [searchTerm, setSearchTerm] = useState('');
   const [view, setView] = useState<'active' | 'inactive'>('active');
@@ -141,11 +143,19 @@ const Clients: React.FC = () => {
       </div>
 
       <div className="client-list-panel flex-1 min-h-0 overflow-auto rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-sm custom-scrollbar">
-        <table className="client-list-table mobile-responsive-table w-full min-w-[650px] text-left border-collapse">
+        {mobile ? <div className="client-mobile-list" aria-label="Lista de clientes">
+          {filteredClients.map(client => <button key={client.id} type="button" className="client-mobile-row" onClick={() => setDetailsId(client.id)}>
+            <span className="client-mobile-row-copy"><strong>{client.name}</strong>
+              <span>{client.phone || 'Sem telefone'} · {client.city || 'Cidade não informada'} · {client.type === 'COMPANY' ? 'Frota / Empresa' : 'Particular'}</span></span>
+            <ChevronRight size={19} aria-hidden="true" />
+          </button>)}
+        </div> : <table className="client-list-table mobile-responsive-table w-full min-w-[650px] text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-dark-primary">
             <tr className="text-[10px] uppercase tracking-widest font-bold text-slate-500 dark:text-dark-secondary border-b border-slate-200 dark:border-dark-border">
               <th scope="col" className="px-4 py-3">Cliente</th>
               <th scope="col" className="px-4 py-3">Contato</th>
+              <th scope="col" className="px-4 py-3">Cidade</th>
+              <th scope="col" className="px-4 py-3">Tipo</th>
               <th scope="col" className="px-4 py-3">Frota</th>
               <th scope="col" className="px-4 py-3 text-right">Ações</th>
             </tr>
@@ -168,6 +178,8 @@ const Clients: React.FC = () => {
                     <p className="text-xs font-semibold text-slate-700 dark:text-dark-text">{client.phone || '—'}</p>
                     {client.email && <p className="text-xs text-slate-500 dark:text-dark-secondary break-all">{client.email}</p>}
                   </td>
+                  <td data-label="Cidade" className="px-4 py-3 text-xs text-slate-700 dark:text-dark-secondary">{client.city || '—'}{client.state ? ` / ${client.state}` : ''}</td>
+                  <td data-label="Tipo" className="px-4 py-3 text-xs font-semibold text-slate-700 dark:text-dark-secondary">{client.type === 'COMPANY' ? 'Frota / Empresa' : 'Particular'}</td>
                   <td data-label="Frota" className="px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-dark-secondary"><Car size={16} /> {count}</span>
                   </td>
@@ -186,7 +198,7 @@ const Clients: React.FC = () => {
               );
             })}
           </tbody>
-        </table>
+        </table>}
         {!filteredClients.length && <div className="flex flex-col items-center justify-center gap-2 py-16 text-slate-400">
           <Users size={28} /><p className="text-sm font-semibold">{searchTerm ? 'Nenhum cliente encontrado.' : view === 'active' ? 'Nenhum cliente ativo.' : 'Nenhum cliente inativo.'}</p>
         </div>}
@@ -194,6 +206,8 @@ const Clients: React.FC = () => {
 
       {clientModalOpen && <ClientModal client={editingClient} onClose={() => { setClientModalOpen(false); setEditingClient(null); }} onSave={saveClient} />}
       {detailsClient && <ClientDetailsModal client={detailsClient} vehicles={vehiclesByClient.get(detailsClient.id) ?? []}
+        onEditClient={() => { setDetailsId(null); setEditingClient(detailsClient); setClientModalOpen(true); }}
+        onChangeStatus={() => { setDetailsId(null); setStatusChange(detailsClient); }}
         onClose={() => setDetailsId(null)} onLinkVehicle={() => openVehicle(detailsClient.id)}
         onEditVehicle={vehicle => openVehicle(detailsClient.id, vehicle)}
         onRemoveVehicle={vehicle => { setDetailsId(null); setVehicleToRemove(vehicle); }} />}

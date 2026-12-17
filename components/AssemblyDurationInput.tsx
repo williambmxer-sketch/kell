@@ -31,11 +31,11 @@ export default function AssemblyDurationInput({ value, onChange, valid, onReset 
       </div>
     </div>
   );
-  return <fieldset className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 dark:border-indigo-500/30 dark:bg-dark-card">
+  return <fieldset className="assembly-duration-input shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-2 dark:border-indigo-500/30 dark:bg-dark-card">
     <legend className="px-1 text-[9px] font-bold uppercase tracking-wide text-slate-600 dark:text-dark-secondary">Tempo de montagem</legend>
     <div className="flex items-center gap-3">{field('hours', 'Horas')}{field('minutes', 'Minutos')}
       <button type="button" onClick={onReset} aria-label="Restaurar tempo padrão do câmbio" title="Restaurar tempo padrão do câmbio"
-        className="flex items-center gap-1 rounded-md p-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 dark:text-indigo-300 dark:hover:bg-indigo-500/20"><RotateCcw size={16} /> Restaurar</button>
+        className="flex items-center gap-1 rounded-md p-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 dark:text-indigo-300 dark:hover:bg-indigo-500/20"><RotateCcw size={16} /> <span>Restaurar</span></button>
     </div>
     {!valid && <p className="mt-1 text-xs text-red-700 dark:text-red-300">Duração inválida</p>}
   </fieldset>;

@@ -24,6 +24,6 @@ test('estreita somente os dias de fim de semana explicitamente fechados', () => 
   assert.deepEqual(agendaMonthClosedColumns(), Array(7).fill(false));
   const closed = agendaMonthClosedColumns({ sabado: { ativo: false }, domingo: { ativo: true } });
   assert.deepEqual(closed, [false, false, false, false, false, false, true]);
-  assert.equal(agendaMonthColumns(closed), [...Array(6).fill('minmax(110px, 1fr)'), 'minmax(54px, 0.4fr)'].join(' '));
+  assert.equal(agendaMonthColumns(closed), [...Array(6).fill('minmax(0, 1fr)'), 'minmax(0, 0.4fr)'].join(' '));
   assert.deepEqual(agendaMonthClosedColumns({ domingo: { ativo: false } }), [true, false, false, false, false, false, false]);
 });

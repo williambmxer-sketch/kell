@@ -33,22 +33,25 @@ const Settings: React.FC = () => {
         return <NotificationSettings />;
       case 'backup':
         return <SystemSettings />;
+      case 'integrations':
+        return <p className="rounded-xl border border-slate-200 dark:border-dark-border p-4 text-sm">Nenhuma integração disponível nesta versão.</p>;
       default:
         return (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
+            <div className="settings-menu-list grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
               {categories.map((cat) => (
-                <div
+                <button
                   key={cat.id}
+                  type="button"
                   onClick={() => setActiveTab(cat.id)}
-                  className="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border p-6 rounded-2xl hover:border-indigo-600 dark:hover:border-indigo-400 hover:shadow-lg transition-all group cursor-pointer"
+                  className="settings-menu-row text-left bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border p-6 rounded-2xl hover:border-indigo-600 dark:hover:border-indigo-400 hover:shadow-lg transition-all group"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-dark-elevated flex items-center justify-center text-slate-500 dark:text-dark-secondary group-hover:bg-indigo-600 group-hover:text-white transition-colors mb-4">
+                  <span className="settings-menu-icon w-12 h-12 rounded-xl bg-slate-100 dark:bg-dark-elevated flex items-center justify-center text-slate-500 dark:text-dark-secondary group-hover:bg-indigo-600 group-hover:text-white transition-colors mb-4">
                     <cat.icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-bold text-slate-900 dark:text-dark-text group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{cat.label}</h3>
-                  <p className="text-sm text-slate-500 dark:text-dark-secondary mt-1 leading-relaxed">{cat.desc}</p>
-                </div>
+                  </span>
+                  <span className="settings-menu-title block font-bold text-slate-900 dark:text-dark-text group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{cat.label}</span>
+                  <span className="settings-menu-description block text-sm text-slate-500 dark:text-dark-secondary mt-1 leading-relaxed">{cat.desc}</span>
+                </button>
               ))}
             </div>
 
@@ -59,7 +62,6 @@ const Settings: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="font-bold text-indigo-900 dark:text-indigo-100">Versão do Sistema: {APP_VERSION}</h4>
-                  <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Última verificação de atualização: Hoje às 08:30</p>
                 </div>
               </div>
             </div>

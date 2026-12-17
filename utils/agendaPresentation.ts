@@ -1,4 +1,6 @@
-import { WorkshopOrder } from '../types';
+import type { CSSProperties } from 'react';
+import type { WorkshopOrder } from '../types';
+import { isMechanicColor } from './mechanicAppearance';
 
 export interface AgendaSlot {
   order: WorkshopOrder;
@@ -13,6 +15,13 @@ export interface AgendaSlotHover {
   x: number;
   y: number;
 }
+
+export const agendaEventColorStyle = (
+  mechanicColor?: string
+): (CSSProperties & { '--agenda-card-tint': string }) | undefined => {
+  if (!mechanicColor || !isMechanicColor(mechanicColor)) return undefined;
+  return { '--agenda-card-tint': mechanicColor };
+};
 
 export const formatAgendaDate = (date: string): string => {
   const [year, month, day] = date.split('-').map(Number);

@@ -57,6 +57,7 @@ export const prepareTenantPwa = async (tenantId: string, name: string, logo?: st
     }
     const storageOrigin = version ? new URL(import.meta.env.VITE_SUPABASE_URL).origin : undefined;
     const manifestUrl = tenantManifestUrl(tenantId, name, version, storageOrigin);
-    localStorage.setItem(pwaStorageKey(tenantId), JSON.stringify({ manifestUrl }));
+    try { localStorage.setItem(pwaStorageKey(tenantId), JSON.stringify({ manifestUrl })); }
+    catch { /* A instalação ainda pode usar o manifesto nesta abertura. */ }
     return manifestUrl;
 };

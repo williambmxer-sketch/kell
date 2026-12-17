@@ -8,7 +8,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
     console.error('Missing Supabase URL or Anon Key');
 }
 
-export const supabase = createSupabaseClient(supabaseUrl, supabaseAnonKey);
+// Keep the SDK's existing storage key so installed apps retain their sessions.
+export const supabase = createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 
 export const getUserId = async () => {
     const { data } = await supabase.auth.getUser();

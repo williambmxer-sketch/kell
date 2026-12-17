@@ -5,8 +5,8 @@ import type { WorkshopRegistration } from '../utils/workshopRegistration';
 export type Tenant = { id: string; name: string; role: 'admin' | 'member' };
 
 export const listMyTenants = async (): Promise<Tenant[]> => {
-    const { data, error } = await supabase.rpc('list_my_tenants');
-    if (error) throw error;
+    const { data, error, status } = await supabase.rpc('list_my_tenants');
+    if (error) throw Object.assign(new Error(error.message), { code: error.code, status });
     return (data || []) as Tenant[];
 };
 

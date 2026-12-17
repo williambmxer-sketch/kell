@@ -76,10 +76,11 @@ const Finance: React.FC = () => {
           <h2 className="text-2xl font-bold text-slate-900 dark:text-dark-text tracking-tight transition-colors">Módulo Financeiro</h2>
           <p className="text-slate-500 dark:text-dark-secondary text-sm">Controle de receitas, despesas e fluxo de caixa.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 bg-white dark:bg-dark-primary p-1 rounded-xl border border-slate-200 dark:border-dark-border shadow-sm transition-colors">
+        <div className="finance-filters flex flex-wrap items-center gap-2">
+          <div className="finance-period flex items-center gap-2 bg-white dark:bg-dark-primary p-1 rounded-xl border border-slate-200 dark:border-dark-border shadow-sm transition-colors">
             <input
               type="date"
+              aria-label="Início do período financeiro"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               className="text-xs font-bold text-slate-600 dark:text-dark-secondary bg-transparent border-none outline-none focus:ring-0"
@@ -87,6 +88,7 @@ const Finance: React.FC = () => {
             <span className="text-slate-300 dark:text-dark-muted font-bold">-</span>
             <input
               type="date"
+              aria-label="Fim do período financeiro"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               className="text-xs font-bold text-slate-600 dark:text-dark-secondary bg-transparent border-none outline-none focus:ring-0"
@@ -142,7 +144,7 @@ const Finance: React.FC = () => {
           {combinedList.length === 0 ? (
             <div className="p-8 text-center text-slate-400 dark:text-dark-muted font-medium">Nenhuma movimentação no período selecionado.</div>
           ) : (
-            <table className="mobile-responsive-table w-full text-left text-sm">
+            <table className="finance-record-table mobile-responsive-table w-full text-left text-sm">
               <thead className="bg-slate-50 dark:bg-dark-elevated/30 border-b border-slate-200 dark:border-dark-border">
                 <tr>
                   <th scope="col" className="px-6 py-4 font-bold text-slate-500 dark:text-dark-secondary uppercase text-[10px] tracking-widest">OS</th>

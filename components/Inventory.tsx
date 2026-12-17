@@ -110,45 +110,34 @@ const Inventory: React.FC = () => {
       </div>
 
       <div className="flex-1 min-h-0 min-w-0 bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border rounded-2xl overflow-hidden shadow-sm flex flex-col">
-        <div className="shrink-0 flex border-b border-slate-100 dark:border-dark-border/50 bg-slate-50/30 dark:bg-dark-card/50 overflow-x-auto">
+        <div className="catalog-file-tabs" role="tablist" aria-label="Catálogo">
           <button
-            onClick={() => { setActiveTab('parts'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'parts' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'
-              }`}
+            role="tab" aria-selected={activeTab === 'parts'} onClick={() => { setActiveTab('parts'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <Package className="w-3.5 h-3.5" /> Peças
           </button>
           <button
-            onClick={() => { setActiveTab('gearboxes'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'gearboxes' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'
-              }`}
+            role="tab" aria-selected={activeTab === 'gearboxes'} onClick={() => { setActiveTab('gearboxes'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <Cpu className="w-3.5 h-3.5" /> Câmbios
           </button>
           <button
-            onClick={() => { setActiveTab('brands'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'brands' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'
-              }`}
+            role="tab" aria-selected={activeTab === 'brands'} onClick={() => { setActiveTab('brands'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <Settings2 className="w-3.5 h-3.5" /> Marcas
           </button>
           <button
-            onClick={() => { setActiveTab('services'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'services' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'
-              }`}
+            role="tab" aria-selected={activeTab === 'services'} onClick={() => { setActiveTab('services'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <Settings2 className="w-3.5 h-3.5" /> Serviços
           </button>
           <button
-            onClick={() => { setActiveTab('payment-methods'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'payment-methods' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'
-              }`}
+            role="tab" aria-selected={activeTab === 'payment-methods'} onClick={() => { setActiveTab('payment-methods'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <CreditCard className="w-3.5 h-3.5" /> Pagamento
           </button>
           <button
-            onClick={() => { setActiveTab('mechanics'); setSearchTerm(''); }}
-            className={`px-8 py-4 text-[10px] font-black transition-all flex items-center gap-2 uppercase tracking-widest border-b-2 shrink-0 ${activeTab === 'mechanics' ? 'bg-white dark:bg-dark-card text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-500' : 'text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary border-transparent'}`}
+            role="tab" aria-selected={activeTab === 'mechanics'} onClick={() => { setActiveTab('mechanics'); setSearchTerm(''); }} className="catalog-file-tab"
           >
             <Wrench className="w-3.5 h-3.5" /> Mecânicos
           </button>

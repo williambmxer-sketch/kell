@@ -15,6 +15,7 @@ interface VehicleModalProps {
 const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose, onSave }) => {
   const context = useContext(WorkshopContext);
   const [isSaving, setIsSaving] = useState(false);
+  const [mobileSection, setMobileSection] = useState<'details' | 'history'>('details');
   const [formData, setFormData] = useState<Vehicle>({
     id: vehicle?.id || `v-${Date.now()}`,
     clientId: clientId,
@@ -104,11 +105,11 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
   return (
     <>
       <div
-        className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+        className="vehicle-modal-overlay fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
         onClick={() => { if (!isSaving) onClose(); }}
       >
         <div
-          className="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200"
+          className="vehicle-modal bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200"
           onClick={(e) => e.stopPropagation()}
         >
           <header className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
@@ -120,12 +121,16 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
                 Frota do Cliente
               </p>
             </div>
-            <button onClick={onClose} disabled={isSaving} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
+            <button type="button" aria-label="Fechar veículo" onClick={onClose} disabled={isSaving} className="p-1.5 hover:bg-slate-200 rounded-lg transition-all"><X className="w-4 h-4 text-slate-400" /></button>
           </header>
 
-          <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
+          {vehicle && <nav className="vehicle-mobile-tabs" aria-label="Seções do veículo">
+            <button type="button" aria-pressed={mobileSection === 'details'} onClick={() => setMobileSection('details')}>Dados</button>
+            <button type="button" aria-pressed={mobileSection === 'history'} onClick={() => setMobileSection('history')}>Histórico ({vehicleOrders.length})</button>
+          </nav>}
+          <div className="vehicle-modal-content flex-1 overflow-hidden flex flex-col md:flex-row" data-section={mobileSection}>
             {/* Form Section */}
-            <div className="p-6 md:w-1/3 border-r border-slate-100 overflow-y-auto custom-scrollbar shrink-0">
+            <div className="vehicle-form-section p-6 md:w-1/3 border-r border-slate-100 overflow-y-auto custom-scrollbar shrink-0">
               <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                 <Car className="w-4 h-4 text-indigo-600" /> Dados do Veículo
               </h4>
@@ -173,7 +178,7 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
             </div>
 
             {/* History Section */}
-            <div className="flex-1 bg-slate-50/50 p-6 overflow-y-auto custom-scrollbar">
+            <div className="vehicle-history-section flex-1 bg-slate-50/50 p-6 overflow-y-auto custom-scrollbar">
               <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                 <History className="w-4 h-4 text-indigo-600" /> Histórico de Serviços ({vehicleOrders.length})
               </h4>
@@ -226,7 +231,7 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ clientId, vehicle, onClose,
             </div>
           </div >
 
-          <div className="p-4 bg-white border-t border-slate-100 shrink-0 flex justify-end">
+          <div className="vehicle-modal-footer p-4 bg-white border-t border-slate-100 shrink-0 flex justify-end" data-section={mobileSection}>
             <button
               type="submit"
               form="vehicle-form"

@@ -166,7 +166,8 @@ const Dashboard: React.FC = () => {
           <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
           <optgroup label="Encerradas"><option value={OSStatus.FINISHED}>{STATUS_CONFIG[OSStatus.FINISHED].label}</option></optgroup>
         </select>
-        <div className="production-toolbar-control production-dates" title="Período aplicado às OS finalizadas">
+        <div className={`production-toolbar-control production-dates ${mobile ? 'production-dates-mobile' : ''}`} title="Período aplicado às OS finalizadas">
+          {mobile && <span className="production-date-label">Período de finalizadas</span>}
           <input type="checkbox" aria-label="Filtrar período das OS finalizadas" checked={isDateFilterEnabled}
             onChange={e => setIsDateFilterEnabled(e.target.checked)} />
           <input type="date" aria-label="Data inicial das OS finalizadas" value={dateRange.start} disabled={!isDateFilterEnabled}

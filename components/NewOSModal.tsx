@@ -48,6 +48,8 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
   });
   const [fault, setFault] = useState('');
   const [priority, setPriority] = useState<Priority>(Priority.MEDIUM);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const submittingOrderRef = useRef(false);
   const [isLoadingCep, setIsLoadingCep] = useState(false);
 
   const [isRegisteringGearbox, setIsRegisteringGearbox] = useState(false);
@@ -314,7 +316,9 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
 
   const handleSubmitOS = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedVehicle) return;
+    if (!selectedVehicle || submittingOrderRef.current) return;
+    submittingOrderRef.current = true;
+    setSubmittingOrder(true);
     try {
       let estimatedDuration = 0;
       if (selectedVehicle) {
@@ -355,13 +359,16 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
     } catch (error) {
       console.error(error);
       toast.error('Erro inesperado ao criar OS.');
+    } finally {
+      submittingOrderRef.current = false;
+      setSubmittingOrder(false);
     }
   };
 
   const inputClasses = "w-full p-2.5 bg-white dark:bg-dark-primary text-slate-900 dark:text-dark-text border border-slate-200 dark:border-dark-border rounded-xl mt-1 focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-300 dark:placeholder:text-dark-muted text-[11px] font-medium";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={handleCloseInternal}>
+    <div className="check-in-overlay fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={handleCloseInternal}>
       <div role="dialog" aria-modal="true" aria-labelledby="check-in-title" className="check-in-dialog bg-white dark:bg-dark-card w-full rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
         <header className="shrink-0 p-6 border-b border-slate-100 dark:border-dark-border/50 bg-slate-50/50 dark:bg-dark-card/50">
           <div className="flex justify-between items-center mb-4">
@@ -762,7 +769,7 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setStep(4)} className="flex-1 py-3 text-slate-400 dark:text-dark-muted font-black text-[10px] uppercase border border-slate-100 dark:border-dark-border rounded-xl">Voltar</button>
-                <button type="submit" className="flex-[2] py-3 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-black text-[10px] uppercase rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 transition-colors">Finalizar Check-in</button>
+                <button type="submit" disabled={submittingOrder} className="flex-[2] py-3 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-black text-[10px] uppercase rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 transition-colors disabled:opacity-60">{submittingOrder ? 'Criando OS…' : 'Finalizar Check-in'}</button>
               </div>
             </form>
           )}

@@ -6,6 +6,7 @@ import { tenantIdFromPath, tenantPath } from '../pwa/identity.mjs';
 import Login from './Login';
 import WorkshopRegistrationFields from './WorkshopRegistrationFields';
 import { emptyWorkshopRegistration, isCompleteWorkshopRegistration, type WorkshopRegistration } from '../utils/workshopRegistration';
+import { restoreMemberships, selectLinkedTenant } from '../utils/tenantSession';
 
 type TenantSelection = { userId: string; tenants: Tenant[]; selectedId: string; switchTenant: (id: string) => void };
 const TenantContext = createContext<TenantSelection | null>(null);
@@ -84,16 +85,23 @@ const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [failed, setFailed] = useState(false);
     const [needsSetup, setNeedsSetup] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const [authError, setAuthError] = useState(false);
 
     useEffect(() => {
         let live = true;
+        let authEvent = 0;
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            if (live) setUserId(session?.user.id ?? null);
+            authEvent++;
+            if (live) { setAuthError(false); setUserId(session?.user.id ?? null); }
         });
-        getSession().then(session => { if (live) setUserId(session?.user.id ?? null); })
-            .catch(() => { if (live) setUserId(null); });
+        const initialEvent = authEvent;
+        getSession().then(session => {
+            if (live && authEvent === initialEvent) { setAuthError(false); setUserId(session?.user.id ?? null); }
+        }).catch(() => {
+            if (live && authEvent === initialEvent) setAuthError(true);
+        });
         return () => { live = false; subscription.unsubscribe(); };
-    }, []);
+    }, [attempt]);
 
     useEffect(() => {
         let live = true;
@@ -102,13 +110,21 @@ const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         setNeedsSetup(false);
         setActiveTenant(null);
         if (userId) {
-            listMyTenants().then(tenants => {
+            restoreMemberships(listMyTenants, async () => {
+                const { error } = await supabase.auth.refreshSession();
+                if (error) throw error;
+            }).then(tenants => {
                 if (!live) return;
                 if (!tenants.length) { setNeedsSetup(true); return; }
                 const saved = readSelection(userId);
                 const requested = tenantIdFromPath(window.location.pathname);
-                if (requested && !tenants.some(t => t.id === requested)) { setFailed(true); return; }
-                const selectedId = requested ?? tenants.find(t => t.id === saved)?.id ?? tenants[0].id;
+                const selectedId = selectLinkedTenant(tenants, requested, saved);
+                if (!selectedId) { setFailed(true); return; }
+                // Installed copies may launch at "/" or with an old workshop URL.
+                // Keep the authenticated session and use only a verified membership.
+                if (window.location.pathname !== tenantPath(selectedId)) {
+                    window.history.replaceState(window.history.state, '', tenantPath(selectedId) + window.location.search + window.location.hash);
+                }
                 setActiveTenant(selectedId);
                 saveSelection(userId, selectedId);
                 setSelection({
@@ -126,6 +142,18 @@ const TenantGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         return () => { live = false; setActiveTenant(null); };
     }, [userId, attempt]);
 
+    useEffect(() => {
+        if (!failed && !authError) return;
+        const retry = () => { if (document.visibilityState === 'visible' && navigator.onLine) setAttempt(n => n + 1); };
+        window.addEventListener('online', retry);
+        document.addEventListener('visibilitychange', retry);
+        return () => { window.removeEventListener('online', retry); document.removeEventListener('visibilitychange', retry); };
+    }, [failed, authError]);
+
+    if (authError) return <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4">
+        <p>Não foi possível restaurar a sessão. Verifique a conexão e tente novamente.</p>
+        <button className="px-4 py-2 rounded-lg border" onClick={() => { setAuthError(false); setAttempt(n => n + 1); }}>Tentar novamente</button>
+    </div>;
     if (userId === undefined) return <Loading />;
     if (!userId) return <Login onSuccess={() => { void getSession().then(session => setUserId(session?.user.id ?? null)); }} />;
     if (needsSetup) return <TenantSetup />;

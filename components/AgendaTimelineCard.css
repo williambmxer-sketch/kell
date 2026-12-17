@@ -33,7 +33,7 @@
   box-shadow: 0 1px 2px #00000012;
 }
 
-.agenda-timeline-event:hover .agenda-timeline-card { border-color: var(--agenda-card-tint); }
+.agenda-timeline-event:hover .agenda-timeline-card { border-color: var(--agenda-card-hover-border); }
 .agenda-timeline-event:focus-visible .agenda-timeline-card { outline: 2px solid var(--agenda-card-highlight); outline-offset: -2px; }
 
 .agenda-timeline-card-meta {

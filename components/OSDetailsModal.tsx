@@ -5,8 +5,6 @@ import ReactDOM from 'react-dom';
 import { WorkshopContext } from '../App';
 import { WorkshopOrder, OSStatus, Priority, VehicleCategory, ChecklistItem, OrderItem, OrderDocument } from '../types';
 import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ChevronLeft, ChevronRight, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft } from 'lucide-react';
-// @ts-ignore
-import html2pdf from 'html2pdf.js';
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
 import { resolveStorageUrl } from '../services/supabase';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
@@ -20,6 +18,8 @@ import { plannedWeekday, shiftPlannedDate } from '../utils/plannedDate';
 import { agendaMinuteLabel } from '../utils/agendaMonth';
 import AssemblyDurationInput from './AssemblyDurationInput';
 import { useMobileLayout } from '../hooks/useMobileLayout';
+import { MobileOrderHeader, MobileOrderSummary, MobileOrderBudget, MobileOrderFooter } from './MobileOrderWorkspace';
+import OrderClassificationFields from './OrderClassificationFields';
 
 interface OSDetailsModalProps {
   order: WorkshopOrder;
@@ -78,7 +78,6 @@ const PrintStyles = () => (
 
 const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, onClose }) => {
   const mobile = useMobileLayout();
-  const sectionNavRef = useRef<HTMLElement>(null);
   const { orders, vehicles, clients, mechanics, settings, inventory, services, brands, gearboxes, updateOrder, addHistoryLog, updateOrderStatus, history, deleteOrder, paymentMethods, transactions, addTransaction, deleteTransaction } = useContext(WorkshopContext) || {
     orders: [], vehicles: [], clients: [], mechanics: [], settings: null, inventory: [], services: [], brands: [], gearboxes: [], updateOrder: async () => { }, addHistoryLog: async () => { }, updateOrderStatus: async () => { }, history: [], deleteOrder: async () => { }, paymentMethods: [], transactions: [], addTransaction: async () => { }, deleteTransaction: async () => { }
   };
@@ -89,16 +88,9 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const [localNotes, setLocalNotes] = useState(initialOrder.notes || '');
   const [hasChanges, setHasChanges] = useState(false);
   const [showScheduling, setShowScheduling] = useState(false);
-  useEffect(() => {
-    if (!mobile) return;
-    const nav = sectionNavRef.current;
-    const selected = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!nav || !selected) return;
-    const item = selected.getBoundingClientRect();
-    const bounds = nav.getBoundingClientRect();
-    if (item.left < bounds.left) nav.scrollLeft -= bounds.left - item.left + 12;
-    else if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right + 12;
-  }, [activeTab, mobile, showScheduling]);
+  const [mobileSaving, setMobileSaving] = useState(false);
+  const observationSaving = useRef(false);
+  const closeRequestRef = useRef<() => void>(onClose);
   const contentRef = useRef<HTMLElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
 
@@ -180,10 +172,12 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
         width: wrapper.style.width,
         height: wrapper.style.height,
         display: wrapper.style.display,
+        overflow: wrapper.style.overflow,
         justifyContent: wrapper.style.justifyContent
       };
 
       // Force Wrapper to be visible, full screen, white background, on top of EVERYTHING
+      wrapper.classList.add('is-capturing');
       wrapper.style.opacity = '1';
       wrapper.style.zIndex = '2147483647'; // Max Z-Index
       wrapper.style.position = 'fixed';
@@ -207,6 +201,9 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
       let blob;
       try {
+        // Load the PDF renderer only when it is needed, especially on phones.
+        // @ts-ignore
+        const { default: html2pdf } = await import('html2pdf.js');
         // Generate from the element (which is now centered on a white fullscreen background)
         blob = await html2pdf().set(opt).from(element).output('blob');
       } finally {
@@ -221,7 +218,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
         wrapper.style.height = prevStyle.height;
         wrapper.style.display = prevStyle.display;
         wrapper.style.justifyContent = prevStyle.justifyContent;
-        wrapper.style.overflow = '';
+        wrapper.style.overflow = prevStyle.overflow;
+        wrapper.classList.remove('is-capturing');
       }
 
       // 2. Upload to Documents
@@ -298,14 +296,15 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.order-suboverlay, dialog[open]')) onClose();
+      if (e.key === 'Escape' && !document.querySelector('.order-suboverlay, dialog[open]')) closeRequestRef.current();
     };
+    const previousOverflow = document.body.style.overflow;
     window.addEventListener('keydown', handleEsc);
     document.body.style.overflow = 'hidden'; // Lock scroll
 
     return () => {
       window.removeEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'unset'; // Unlock scroll
+      document.body.style.overflow = previousOverflow;
     };
   }, [onClose]);
 
@@ -374,6 +373,21 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
       return { segments, conflict };
     } catch { return null; }
   }, [tempMechanicId, tempDate, tempTime, durationValid, plannedDuration, settings, orders, order.id]);
+
+  const mobileTimeOptions = useMemo(() => {
+    if (!mobile || !showScheduling || !tempMechanicId || !durationValid) return [];
+    return timeSlots.map(slot => {
+      const state = slotStatus[slot]?.state;
+      if (state !== 'free') return { slot, unavailable: true, label: state === 'conflict' ? 'Ocupado' : 'Indisponível' };
+      try {
+        const segments = scheduleSegments(workshopInstant(tempDate, slot), plannedDuration, settings?.horario_funcionamento);
+        const conflict = findScheduleConflict(segments, orders, tempMechanicId, order.id, settings?.horario_funcionamento);
+        return { slot, unavailable: !!conflict, label: conflict ? 'Conflito' : 'Livre' };
+      } catch {
+        return { slot, unavailable: true, label: 'Indisponível' };
+      }
+    });
+  }, [mobile, showScheduling, tempMechanicId, durationValid, timeSlots, slotStatus, tempDate, plannedDuration, settings, orders, order.id]);
   // End of SlotStatus logic
 
   const isFinished = order.status === OSStatus.FINISHED;
@@ -396,8 +410,6 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   };
 
   const targetStatus = getNextStatus(order.status);
-  const workflow = [OSStatus.BUDGET, OSStatus.APPROVAL, OSStatus.SCHEDULED, OSStatus.EXECUTION, OSStatus.FINISHED];
-  const workflowIndex = workflow.indexOf(order.status);
   const showItemsTab = true;
 
   const handleRevert = () => {
@@ -507,6 +519,45 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     } else {
       finalizeStageChange();
     }
+  };
+
+  const requestDelete = () => {
+    const warnings = [];
+    if (order.items?.length) warnings.push(`Possui ${order.items.length} itens no orçamento.`);
+    if (order.status === OSStatus.SCHEDULED || order.status === OSStatus.EXECUTION) warnings.push('Possui agendamento ativo.');
+    if (orderHistory.some(h => h.action === 'APPROVAL')) warnings.push('Cliente já havia aprovado.');
+    setShowDeleteModal({ isOpen: true, title: 'Excluir Ordem de Serviço?', message: 'Esta ação é irreversível e excluirá todos os dados atrelados.', warnings });
+  };
+  const requestShare = () => {
+    if (!order.items?.length) {
+      setAlertModal({ isOpen: true, title: 'Orçamento vazio', message: 'Adicione itens antes de compartilhar.', type: 'error' });
+      return;
+    }
+    if (!client?.phone?.replace(/\D/g, '')) { toast.error('Cliente sem telefone cadastrado.'); return; }
+    setWhatsappModal({ isOpen: true, step: 'confirm' });
+  };
+  const saveMobile = async () => {
+    if (mobileSaving) return false;
+    setMobileSaving(true);
+    try {
+      const saved = await updateOrder(order.id, { diagnosis: localDiagnosis, discount, discountType, notes: localNotes });
+      if (saved) { setHasChanges(false); toast.success('Alterações salvas.'); }
+      return saved;
+    } finally { setMobileSaving(false); }
+  };
+  const requestClose = () => {
+    if (mobile && showScheduling) { setShowScheduling(false); return; }
+    if (!mobile || (!hasChanges && !newObservation.trim())) { onClose(); return; }
+    setConfirmModal({ isOpen: true, title: 'Sair da OS?', message: 'Há alterações ou uma observação ainda não salva. Deseja sair sem salvar?', confirmLabel: 'Sair sem salvar',
+      onConfirm: () => { setConfirmModal(null); onClose(); } });
+  };
+  closeRequestRef.current = requestClose;
+  const advanceMobile = async () => {
+    if (mobileSaving) return;
+    if (order.status === OSStatus.BUDGET && activeTab !== 'items') { setActiveTab('items'); return; }
+    if (newObservation.trim()) { toast.error('Adicione ou limpe a nova observação antes de avançar.'); setActiveTab('details'); return; }
+    if (hasChanges && !await saveMobile()) return;
+    handleAdvance();
   };
 
   const finalizeStageChange = () => {
@@ -963,20 +1014,18 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     }
   };
 
-  const handleAddObservation = () => {
-    if (!newObservation.trim()) return;
-
-    const timestamp = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const formattedNote = `[${timestamp}] ${newObservation}\n`;
-    const updatedDiagnosis = (localDiagnosis ? localDiagnosis + '\n' : '') + formattedNote;
-
-    setLocalDiagnosis(updatedDiagnosis);
-    updateOrder(order.id, { diagnosis: updatedDiagnosis });
-
-    // Log to history with the actual text
-    addHistoryLog(order.id, 'Observação Adicionada', `"${newObservation}"`);
-
-    setNewObservation('');
+  const handleAddObservation = async () => {
+    if (!newObservation.trim() || observationSaving.current) return;
+    observationSaving.current = true;
+    try {
+      const timestamp = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const formattedNote = `[${timestamp}] ${newObservation}\n`;
+      const updatedDiagnosis = (localDiagnosis ? localDiagnosis + '\n' : '') + formattedNote;
+      if (!await updateOrder(order.id, { diagnosis: updatedDiagnosis })) return;
+      setLocalDiagnosis(updatedDiagnosis);
+      void addHistoryLog(order.id, 'Observação Adicionada', `"${newObservation}"`);
+      setNewObservation(current => current === newObservation ? '' : current);
+    } finally { observationSaving.current = false; }
   };
 
 
@@ -1008,8 +1057,10 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
 
 
-      <div className="order-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={onClose}>
-        <div role="dialog" aria-modal="true" aria-labelledby="order-details-title" className="order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors" onClick={(e) => e.stopPropagation()}>
+      <div className="order-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200 no-print" onClick={requestClose}>
+        <div role="dialog" aria-modal="true" aria-labelledby="order-details-title" className={`order-details-dialog bg-white dark:bg-dark-card w-full max-w-[960px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-dark-border transition-colors ${mobile ? 'mobile-order-frame' : ''}`} onClick={(e) => e.stopPropagation()}>
+          {mobile ? <MobileOrderHeader order={order} vehicle={vehicle} client={client} tab={activeTab} scheduling={showScheduling}
+            onTab={setActiveTab} onClose={showScheduling ? () => setShowScheduling(false) : requestClose} onDelete={requestDelete} onRevert={handleRevert} /> : <>
           <header className={`${showScheduling ? 'px-4 py-2 sm:px-5' : 'px-5 py-4 sm:px-6'} border-b border-slate-100 dark:border-dark-border flex justify-between items-start gap-3 bg-white dark:bg-dark-card shrink-0 transition-colors`}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1039,13 +1090,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             <button onClick={onClose} aria-label="Fechar modal" className="shrink-0 p-2 hover:bg-slate-100 dark:hover:bg-dark-elevated/50 rounded-xl transition-colors text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary"><X className="w-5 h-5" /></button>
           </header>
 
-          {mobile && workflowIndex >= 0 && <div className="order-mobile-progress" aria-label={`Etapa ${workflowIndex + 1} de ${workflow.length}`}>
-            <span>Etapa {workflowIndex + 1} de {workflow.length}</span>
-            <div aria-hidden="true">{workflow.map((status, index) => <i key={status} className={index <= workflowIndex ? 'is-complete' : ''} />)}</div>
-          </div>}
-
           {!showScheduling && (
-            <nav ref={sectionNavRef} aria-label="Seções da ordem" className="order-section-nav flex overflow-x-auto border-b border-slate-100 dark:border-dark-border px-3 sm:px-4 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
+            <nav aria-label="Seções da ordem" className="order-section-nav flex overflow-x-auto border-b border-slate-100 dark:border-dark-border px-3 sm:px-4 bg-slate-50/30 dark:bg-dark-card/50 shrink-0">
               {ORDER_TABS.map(({ id, label, icon: Icon }) => (
                 <button key={id} type="button" onClick={() => setActiveTab(id)} aria-pressed={activeTab === id}
                   aria-label={id === 'vehicle' ? 'Histórico do veículo' : undefined}
@@ -1056,7 +1102,24 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </nav>
           )}
 
-          <main ref={contentRef} className={`order-details-content min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${showScheduling ? 'overflow-y-auto p-3 sm:px-5 sm:py-3' : activeTab === 'items' ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
+          </>}
+          <main ref={contentRef} className={`order-details-content min-h-0 flex-1 bg-white dark:bg-dark-card custom-scrollbar transition-colors ${!mobile && !showScheduling && activeTab === 'details' ? 'order-diagnosis-content flex flex-col ' : ''}${showScheduling ? 'overflow-y-auto p-3 sm:px-5 sm:py-3' : activeTab === 'items' ? 'flex flex-col overflow-hidden p-3 sm:px-6 sm:py-4' : 'overflow-y-auto ' + (activeTab === 'history' ? 'py-6 pl-4 pr-6' : 'p-6')}`}>
+            {mobile && !showScheduling && activeTab === 'details' && <MobileOrderSummary order={order}
+              classification={<OrderClassificationFields order={order} disabled={isFinished} onUpdate={fields => updateOrder(order.id, fields)} />}
+              mechanic={mechanics.find(m => m.id === order.mechanicId)} diagnosis={localDiagnosis} observation={newObservation}
+              onObservation={setNewObservation} onAdd={handleAddObservation} onReschedule={() => {
+                if (!order.scheduledDate) return;
+                const local = workshopDateTime(new Date(order.scheduledDate));
+                setTempDate(local.date); setTempTime(local.time); setTempMechanicId(order.mechanicId || ''); openScheduling(true);
+              }} />}
+            {mobile && !showScheduling && activeTab === 'items' && <MobileOrderBudget items={order.items || []}
+              editable={[OSStatus.BUDGET, OSStatus.RECEPTION].includes(order.status)} subtotal={subtotalValue} discount={discount}
+              discountType={discountType} discountValue={discountValue} total={totalValue} notes={localNotes}
+              onDiscount={value => { setDiscount(value); setHasChanges(true); }}
+              onDiscountType={value => { setDiscountType(value); setHasChanges(true); }}
+              onNotes={value => { setLocalNotes(value); setHasChanges(true); }} onAdd={() => setIsAddingItem(true)}
+              onRemove={id => setConfirmModal({ isOpen: true, title: 'Remover item?', message: 'O item será removido do orçamento.', confirmLabel: 'Remover', onConfirm: () => { setConfirmModal(null); void removeItem(id); } })}
+              onPrint={handlePrint} onShare={requestShare} onAuth={[OSStatus.BUDGET, OSStatus.APPROVAL].includes(order.status) ? handlePrintAuthTerm : undefined} />}
             {showScheduling ? (
               <div className="space-y-3 animate-in slide-in-from-right-4 duration-300">
                 <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/30 px-3 py-2 rounded-xl flex flex-wrap items-center gap-3 transition-colors">
@@ -1108,13 +1171,13 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 {tempMechanicId && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Disponibilidade da Grade</label>
-                      <div className="flex flex-wrap gap-3">
+                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">{mobile ? 'Disponibilidade' : 'Disponibilidade da Grade'}</label>
+                      {!mobile && <div className="flex flex-wrap gap-3">
                         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-emerald-400"></div><span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300">Livre</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-indigo-500"></div><span className="text-[9px] font-bold text-slate-500 dark:text-dark-secondary">Período selecionado</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-red-400"></div><span className="text-[9px] font-bold text-red-700 dark:text-red-300">Ocupado / conflito</span></div>
                         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded bg-amber-400"></div><span className="text-[9px] font-bold text-amber-700 dark:text-amber-300">Indisponível</span></div>
-                      </div>
+                      </div>}
                     </div>
                     {schedulePreview ? (() => {
                       const last = schedulePreview.segments[schedulePreview.segments.length - 1];
@@ -1129,7 +1192,16 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                       Selecione um horário para ver o término previsto.
                     </div>}
                     {!timeSlots.length && <p className="rounded-lg bg-slate-100 dark:bg-dark-primary px-3 py-2 text-xs text-slate-600 dark:text-dark-secondary">A oficina não possui expediente nesta data. Selecione outro dia.</p>}
-                    <div className="schedule-time-grid grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))' }}>
+                    {mobile && <label className="mo-time-picker">
+                      Horário de início
+                      <select value={tempTime} onChange={event => setTempTime(event.target.value)} disabled={!durationValid || !timeSlots.length}>
+                        <option value="">Selecione um horário</option>
+                        {mobileTimeOptions.map(option => <option key={option.slot} value={option.slot} disabled={option.unavailable && option.slot !== tempTime}>
+                          {option.slot} · {option.label}
+                        </option>)}
+                      </select>
+                    </label>}
+                    {!mobile && <div className="schedule-time-grid grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))' }}>
                       {timeSlots.map(slot => {
                         const status = slotStatus[slot] || { state: 'invalid' };
                         const minute = Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5));
@@ -1159,43 +1231,22 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                           </button>
                         );
                       })}
-                    </div>
+                    </div>}
                   </div>
                 )}
 
               </div>
             ) : (
               <>
-                {activeTab === 'details' && (
-                  <div className="space-y-6 animate-in fade-in duration-300">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                      <div className="p-4 bg-slate-50 dark:bg-dark-card/50 border border-slate-100 dark:border-dark-border/50 rounded-2xl h-full shadow-sm">
-                        <p className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest mb-2">Relato Original</p>
-                        <p className="text-xs text-slate-700 dark:text-dark-secondary italic leading-relaxed font-medium">"{order.reportedFault || 'Nenhum relato.'}"</p>
+                {!mobile && activeTab === 'details' && (
+                  <div className="order-diagnosis-layout animate-in fade-in duration-300">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-stretch">
+                      <div className="order-original-report">
+                        <p>Relato original</p>
+                        <blockquote>{order.reportedFault || 'Nenhum relato.'}</blockquote>
                       </div>
-                      <div className="space-y-3">
-                        <div>
-                          <p className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1 mb-1.5">Status de Prioridade</p>
-                          <div className={`px-4 py-2.5 border rounded-xl flex items-center justify-center gap-2 ${PRIORITY_CONFIG[order.priority].bg} ${PRIORITY_CONFIG[order.priority].border} shadow-sm`}>
-                            <div className={`w-2 h-2 rounded-full ${order.priority === Priority.HIGH ? 'bg-red-500 animate-pulse' : 'bg-slate-400'}`} />
-                            <span className={`text-[10px] font-black uppercase tracking-widest ${PRIORITY_CONFIG[order.priority].color}`}>{PRIORITY_CONFIG[order.priority].label}</span>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-black text-slate-400 dark:text-dark-muted uppercase tracking-widest ml-1 mb-1.5">Tipo de Atendimento</p>
-                          {client?.type === 'COMPANY' ? (
-                            <div className="px-4 py-2.5 border border-purple-200 dark:border-purple-900/30 bg-purple-50 dark:bg-purple-900/10 rounded-xl flex items-center justify-center gap-2 shadow-sm">
-                              <Briefcase className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-purple-700 dark:text-purple-300">Frota / Empresa</span>
-                            </div>
-                          ) : (
-                            <div className="px-4 py-2.5 border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-card/50 rounded-xl flex items-center justify-center gap-2 shadow-sm">
-                              <UserCheck className="w-3.5 h-3.5 text-slate-400 dark:text-dark-muted" />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-dark-secondary">Serviço Particular</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                      <OrderClassificationFields order={order} disabled={isFinished} onUpdate={fields => updateOrder(order.id, fields)} />
+
                     </div>
 
                     {/* Agendamento Info - Visible only if SCHEDULED or EXECUTION */}
@@ -1233,14 +1284,14 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                       </div>
                     )}
 
-                    <div className="space-y-4">
+                    <div className="order-diagnosis-fields">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-indigo-400" />
                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Diagnóstico e Observações</label>
                       </div>
 
                       {/* History Log View */}
-                      <div className="bg-slate-50 dark:bg-dark-card/50 border border-slate-200 dark:border-dark-border/50 rounded-2xl p-4 min-h-[120px] max-h-[300px] overflow-y-auto shadow-inner custom-scrollbar">
+                      <div className="order-diagnosis-history bg-slate-50 dark:bg-dark-card/50 border border-slate-200 dark:border-dark-border/50 rounded-2xl p-4 min-h-[120px] max-h-[300px] overflow-y-auto shadow-inner custom-scrollbar">
                         {localDiagnosis ? (
                           <div className="whitespace-pre-wrap text-xs text-slate-700 dark:text-dark-secondary font-medium leading-relaxed">
                             {localDiagnosis}
@@ -1251,7 +1302,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                       </div>
 
                       {/* Add New Observation Input */}
-                      <div className="flex gap-2 items-start">
+                      <div className="order-diagnosis-entry flex gap-2 items-start">
                         <textarea
                           placeholder="Digite uma nova observação para adicionar..."
                           className="flex-1 p-3 bg-white dark:bg-dark-primary border border-slate-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs text-slate-900 dark:text-dark-text font-medium shadow-sm transition-all h-[50px] min-h-[50px]"
@@ -1279,7 +1330,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 )}
 
                 {activeTab === 'documents' && (
-                  <div className="space-y-6 animate-in fade-in duration-300">
+                  <div className="order-documents space-y-6 animate-in fade-in duration-300">
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-dark-text">Documentação</h3>
@@ -1379,7 +1430,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                   </div>
                 )}
 
-                {activeTab === 'items' && (
+                {!mobile && activeTab === 'items' && (
                   <div id="budget-pdf-content" className="flex min-h-0 flex-1 flex-col gap-3 animate-in fade-in duration-300">
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-col">
@@ -1512,9 +1563,9 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                 {activeTab === 'history' && <OrderHistoryTimeline entries={orderHistory} />}
               </>
             )}
-            <div hidden={activeTab !== 'vehicle' || showScheduling}>
+            {activeTab === 'vehicle' && !showScheduling && <div>
               <VehicleOrderHistory currentOrder={order} orders={orders} history={history} />
-            </div>
+            </div>}
           </main >
           {isAddingItem && <QuickBudgetItemModal inventory={inventory} services={services} onAdd={addBudgetItem} onClose={() => setIsAddingItem(false)} />}
 
@@ -1599,7 +1650,15 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
             </div>
           )}
 
-          {showScheduling && <footer className="order-scheduling-footer flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-3 py-3 dark:border-dark-border dark:bg-dark-card sm:px-5 no-print">
+          {mobile && <MobileOrderFooter
+            primary={showScheduling ? 'Confirmar agendamento' : order.status === OSStatus.BUDGET && activeTab !== 'items' ? 'Abrir orçamento' :
+              order.status === OSStatus.BUDGET ? 'Enviar para aprovação' : order.status === OSStatus.APPROVAL ? 'Agendar montagem' :
+                order.status === OSStatus.SCHEDULED ? 'Iniciar montagem' : order.status === OSStatus.EXECUTION ? 'Finalizar serviço' : 'Fechar OS'}
+            onPrimary={() => { if (showScheduling) finalizeStageChange(); else if (!targetStatus) requestClose(); else void advanceMobile(); }}
+            disabled={showScheduling && (!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(m => m.id === tempMechanicId && m.active))}
+            onBack={showScheduling ? () => setShowScheduling(false) : undefined}
+            onSave={!showScheduling && hasChanges && !isFinished ? () => { void saveMobile(); } : undefined} saving={mobileSaving} />}
+          {!mobile && showScheduling && <footer className="order-scheduling-footer flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-3 py-3 dark:border-dark-border dark:bg-dark-card sm:px-5 no-print">
             <button type="button" onClick={() => setShowScheduling(false)} className="flex-1 rounded-lg border border-slate-200 py-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-dark-border dark:text-dark-secondary dark:hover:bg-dark-elevated">Voltar</button>
             <button type="button" onClick={finalizeStageChange}
               disabled={!durationValid || !schedulePreview || !!schedulePreview.conflict || !mechanics.some(mechanic => mechanic.id === tempMechanicId && mechanic.active)}
@@ -1607,7 +1666,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
               Confirmar Agendamento
             </button>
           </footer>}
-          {!showScheduling && <footer className="order-actions-footer px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
+          {!mobile && !showScheduling && <footer className="order-actions-footer px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => {
                 const warnings = [];

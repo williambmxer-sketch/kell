@@ -4,6 +4,7 @@ import { toast, Toaster } from 'sonner';
 import { useBranding } from './hooks/useBranding';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import PwaInstallButton from './components/PwaInstallButton';
+import { AppUpdateNotice } from './components/AppUpdateControls';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
@@ -210,6 +211,7 @@ const WorkshopApp: React.FC = () => {
       <WorkshopContext.Provider value={contextValue}>
         <Router>
           <div className="app-shell flex h-screen bg-slate-50 dark:bg-dark-root overflow-hidden transition-colors duration-300">
+            <AppUpdateNotice />
             <MobileNavigation />
             <Sidebar />
             <main className="app-content flex-1 flex flex-col min-w-0 overflow-hidden">

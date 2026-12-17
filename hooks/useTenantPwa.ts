@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { WorkshopSettings } from '../types';
-import { tenantPath } from '../pwa/identity.mjs';
 import { prepareTenantPwa } from '../services/_tenantPwa';
 import { useCompanyFavicon } from './useCompanyFavicon';
 
@@ -23,12 +22,24 @@ export const useTenantPwa = (tenantId: string | null, settings: WorkshopSettings
             });
         prepare.then(manifestUrl => {
             if (!active) return;
-            const current = document.querySelector<HTMLLinkElement>('link[data-tenant-pwa]');
-            if (window.location.pathname !== tenantPath(tenantId) || current?.dataset.tenantManifestRequest !== manifestUrl) {
-                window.location.replace(tenantPath(tenantId) + window.location.search + window.location.hash);
-                return;
+            let link = document.querySelector<HTMLLinkElement>('link[data-tenant-pwa]');
+            if (!link) {
+                link = document.createElement('link');
+                link.rel = 'manifest';
+                link.crossOrigin = 'anonymous';
+                link.dataset.tenantPwa = 'true';
+                document.head.appendChild(link);
             }
-            setReady(true);
+            link.dataset.tenantManifestRequest = manifestUrl;
+            link.href = '/manifest.webmanifest';
+            // A hospedagem pode devolver a SPA no lugar do manifesto.
+            return fetch(manifestUrl, { cache: 'no-store' }).then(async response => {
+                if (!active) return;
+                if (response.ok && /application\/(?:manifest\+json|json)/i.test(response.headers.get('content-type') || '')) {
+                    const manifest = await response.json();
+                    if (active && manifest.id && manifest.start_url && Array.isArray(manifest.icons)) link!.href = manifestUrl;
+                }
+            }).catch(() => { /* mantém o manifesto de fallback */ }).finally(() => { if (active) setReady(true); });
         }).catch(error => {
             if (!active) return;
             console.error('Erro ao preparar o PWA da oficina:', error);

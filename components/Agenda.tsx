@@ -195,7 +195,7 @@ const Agenda: React.FC = () => {
   const dailySlots = viewMode === 'day' ? processOrdersForView.filter(slot => slot.date === currentDayKey) : [];
 
   return (
-    <div className="flex-1 flex flex-col p-6 overflow-hidden bg-slate-100/80 dark:bg-dark-root/50 transition-colors duration-300">
+    <div className="flex-1 flex min-h-0 flex-col p-6 overflow-hidden bg-slate-100/80 dark:bg-dark-root/50 transition-colors duration-300">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
         <div>
           <h2 className="text-2xl font-black text-slate-900 dark:text-dark-text tracking-tight transition-colors">Agenda Operacional</h2>
@@ -269,9 +269,9 @@ const Agenda: React.FC = () => {
         </div>
       </header>
 
-      <div className="flex-1 overflow-hidden bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col transition-colors"
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-400 bg-white shadow-2xl transition-colors dark:border-dark-border dark:bg-dark-primary"
         onScrollCapture={() => setTooltip(null)}>
-        <div className="flex-1 overflow-auto bg-white dark:bg-dark-primary border border-slate-400 dark:border-dark-border rounded-2xl shadow-2xl flex flex-col relative transition-colors">
+        <div className={`relative flex min-h-0 flex-1 flex-col ${viewMode === 'month' ? 'overflow-clip' : 'overflow-auto'}`}>
           {/* VIEW MODE: DAY (Keep Table) */}
           {viewMode === 'month' ? (
             <AgendaMonthView date={currentDate} today={agendaDateKey(workshopToday())} hours={settings?.horario_funcionamento}
@@ -279,7 +279,8 @@ const Agenda: React.FC = () => {
               describe={slot => {
                 const { vehicle, client, mechanic } = slotDetails(slot);
                 return { title: [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo',
-                  client: client?.name || 'Cliente não informado', mechanic: mechanic?.name || 'Sem mecânico' };
+                  client: client?.name || 'Cliente não informado', mechanic: mechanic?.name || 'Sem mecânico',
+                  mechanicColor: mechanic?.color };
               }}
               onOpen={openSlot} onHover={setTooltip} onDay={day => { setCurrentDate(day); setViewMode('day'); }} />
           ) : viewMode === 'day' ? (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Car, Mail, MapPin, Pencil, Phone, Plus, Trash2, User, X } from 'lucide-react';
 import { Client, Vehicle } from '../types';
 
@@ -9,12 +10,14 @@ interface ClientDetailsModalProps {
   onLinkVehicle: () => void;
   onEditVehicle: (vehicle: Vehicle) => void;
   onRemoveVehicle: (vehicle: Vehicle) => void;
+  onEditClient?: () => void;
+  onChangeStatus?: () => void;
 }
 
 const iconButton = 'p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-600 dark:text-dark-secondary dark:hover:bg-dark-elevated dark:hover:text-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500';
 
 const ClientDetailsModal: React.FC<ClientDetailsModalProps> = ({
-  client, vehicles, onClose, onLinkVehicle, onEditVehicle, onRemoveVehicle
+  client, vehicles, onClose, onLinkVehicle, onEditVehicle, onRemoveVehicle, onEditClient, onChangeStatus
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -53,10 +56,10 @@ const ClientDetailsModal: React.FC<ClientDetailsModalProps> = ({
     client.zipCode
   ].filter(Boolean).join(' · ');
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}>
+  return createPortal(
+    <div className="client-details-overlay fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="client-details-title"
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-2xl"
+        className="client-details-dialog w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card shadow-2xl"
         onClick={event => event.stopPropagation()}>
         <header className="flex items-start justify-between gap-4 p-5 border-b border-slate-200 dark:border-dark-border">
           <div className="flex items-center gap-3 min-w-0">
@@ -76,6 +79,10 @@ const ClientDetailsModal: React.FC<ClientDetailsModalProps> = ({
               <div className="flex items-center gap-2 break-all"><Phone size={16} className="shrink-0 text-slate-400" />{client.phone || '—'}</div>
               <div className="flex items-center gap-2 break-all"><Mail size={16} className="shrink-0 text-slate-400" />{client.email || '—'}</div>
               <div className="flex items-start gap-2 sm:col-span-2"><MapPin size={16} className="shrink-0 text-slate-400" />{address || 'Endereço não informado'}</div>
+            </div>
+            <div className="client-detail-actions">
+              {onEditClient && <button type="button" onClick={onEditClient}><Pencil size={16} /> Editar cliente</button>}
+              {onChangeStatus && <button type="button" onClick={onChangeStatus}>{client.active === false ? 'Reativar' : 'Inativar'}</button>}
             </div>
           </section>
           <section>
@@ -108,7 +115,8 @@ const ClientDetailsModal: React.FC<ClientDetailsModalProps> = ({
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

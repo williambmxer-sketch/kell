@@ -26,4 +26,4 @@ export const agendaMonthClosedColumns = (hours?: Record<string, { ativo: boolean
   agendaMonthWeekdays.map(([day]) => (day === 'sabado' || day === 'domingo') && hours?.[day]?.ativo === false);
 
 export const agendaMonthColumns = (closed: boolean[]) =>
-  closed.map(isClosed => isClosed ? 'minmax(54px, 0.4fr)' : 'minmax(110px, 1fr)').join(' ');
+  closed.map(isClosed => isClosed ? 'minmax(0, 0.4fr)' : 'minmax(0, 1fr)').join(' ');

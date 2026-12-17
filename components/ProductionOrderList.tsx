@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
 import type { Client, Mechanic, Vehicle, WorkshopOrder } from '../types';
 import { formatProductionDate } from '../utils/productionPanel';
@@ -24,13 +24,14 @@ const ProductionOrderList: React.FC<Props> = ({ orders, vehicles, clients, mecha
         const priority = PRIORITY_CONFIG[order.priority];
         return <article key={order.id} className="mobile-order-card">
           <button type="button" className="mobile-order-open" onClick={() => onOpen(order.id)}>
-            <span className="flex items-center justify-between gap-2"><span className="font-bold text-xs">OS #{order.id}</span>
-              <span className={`rounded border px-2 py-0.5 text-[10px] font-bold ${priority.bg} ${priority.color} ${priority.border}`}>{priority.label}</span></span>
-            <strong className="block text-base leading-tight">{[vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado'}</strong>
-            <span className="text-xs opacity-75">{vehicle?.plate || 'Sem placa'} · {client?.name || 'Cliente não informado'}</span>
-            <span className="mobile-order-status">{STATUS_CONFIG[order.status]?.label || order.status}</span>
-            <span className="text-xs opacity-80">Mecânico · {mechanic?.name || 'Não definido'}</span>
-            <span className="text-xs opacity-80">{order.scheduledDate ? 'Agendamento · ' + formatProductionDate(order.scheduledDate) : 'Entrada · ' + formatProductionDate(order.createdAt)}</span>
+            <span className="mobile-order-copy">
+              <span className="mobile-order-kicker">OS #{order.id} <span>· {STATUS_CONFIG[order.status]?.label || order.status}</span></span>
+              <strong>{[vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado'}</strong>
+              <span>{vehicle?.plate || 'Sem placa'} · {client?.name || 'Cliente não informado'}</span>
+              <span>{order.scheduledDate ? 'Agendamento · ' + formatProductionDate(order.scheduledDate) : 'Entrada · ' + formatProductionDate(order.createdAt)}{mechanic ? ' · ' + mechanic.name : ''}</span>
+              <span className={`mobile-order-priority ${priority.color}`}>{priority.label}</span>
+            </span>
+            <ChevronRight size={19} aria-hidden="true" />
           </button>
           {manual && <div className="flex gap-2 px-3 pb-3">
             <button type="button" aria-label={`Mover OS ${order.id} para cima`} disabled={!index} onClick={() => onMove(order.id, -1)}><ArrowUp size={18} /></button>

@@ -7,6 +7,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
 import { useTenantSelection } from './TenantGate';
 import CompanyLogo from './CompanyLogo';
+import { AppUpdateButton } from './AppUpdateControls';
 
 const primary = [
   { to: '/dashboard', label: 'Produção', icon: LayoutDashboard },
@@ -54,6 +55,7 @@ export default function MobileNavigation() {
           </select></label>}
         <button type="button" className="mobile-menu-row" onClick={() => { toggleTheme(); close(); }}>{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}{theme === 'dark' ? 'Modo claro' : 'Modo escuro'}</button>
         {installStatus !== 'installed' && <button type="button" className="mobile-menu-row" onClick={() => { close(); requestPwaInstall(); }}><Download size={20} />Instalar app</button>}
+        <AppUpdateButton />
         <button type="button" className="mobile-menu-row text-red-600 dark:text-red-400" onClick={async () => { await signOut(); window.location.replace('/'); }}><LogOut size={20} />Sair do sistema</button>
       </div>
     </dialog>
