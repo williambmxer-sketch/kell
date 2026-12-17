@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Settings as SettingsIcon, LayoutDashboard, CalendarDays, UsersRound, ClipboardList, WalletCards, LogOut, ChevronRight, PanelLeftOpen, PanelLeftClose, Building2, Sun, Moon } from 'lucide-react';
+import { Settings as SettingsIcon, LayoutDashboard, CalendarDays, UsersRound, ClipboardList, WalletCards, LogOut, ChevronRight, PanelLeftOpen, PanelLeftClose, Building2, Sun, Moon, Download } from 'lucide-react';
+import { usePwaInstall, requestPwaInstall } from '../hooks/usePwaInstall';
 import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
@@ -20,6 +21,7 @@ const Sidebar: React.FC = () => {
   const context = React.useContext(WorkshopContext);
   const { theme, toggleTheme, sidebarMode, setSidebarMode } = useTheme();
   const tenantSelection = useTenantSelection();
+  const { status: installStatus } = usePwaInstall();
   const settings = context?.settings;
   const isCollapsed = sidebarMode !== 'fixed-open';
   const companyName = settings?.nome_oficina || 'Oficina Master';
@@ -72,6 +74,10 @@ const Sidebar: React.FC = () => {
           <span className="sidebar-icon-slot">{theme === 'dark' ? <Sun size={22} /> : <Moon size={22} />}</span>
           <span className="sidebar-label" aria-hidden={isCollapsed}>{theme === 'dark' ? 'Modo claro' : 'Modo escuro'}</span>
         </button>
+        {installStatus !== 'installed' && <button type="button" className="sidebar-action" aria-label="Instalar app" title="Instalar app" onClick={requestPwaInstall}>
+          <span className="sidebar-icon-slot"><Download size={22} /></span>
+          <span className="sidebar-label" aria-hidden={isCollapsed}>Instalar app</span>
+        </button>}
         <button type="button" className="sidebar-action sidebar-logout" aria-label="Sair do Sistema" title="Sair do Sistema"
           onClick={async () => {
             try {

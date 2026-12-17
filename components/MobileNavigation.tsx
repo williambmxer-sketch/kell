@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, CalendarDays, UsersRound, Menu, ClipboardList, WalletCards, Settings, Sun, Moon, LogOut, X, Building2 } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, UsersRound, Menu, ClipboardList, WalletCards, Settings, Sun, Moon, LogOut, X, Building2, Download } from 'lucide-react';
+import { usePwaInstall, requestPwaInstall } from '../hooks/usePwaInstall';
 import { WorkshopContext } from '../App';
 import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
@@ -23,6 +24,7 @@ export default function MobileNavigation() {
   const { pathname } = useLocation();
   const { theme, toggleTheme } = useTheme();
   const tenant = useTenantSelection();
+  const { status: installStatus } = usePwaInstall();
   const settings = React.useContext(WorkshopContext)?.settings;
   useEffect(() => {
     document.querySelector('.app-content')?.scrollTo({ top: 0 });
@@ -51,6 +53,7 @@ export default function MobileNavigation() {
             {tenant.tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select></label>}
         <button type="button" className="mobile-menu-row" onClick={() => { toggleTheme(); close(); }}>{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}{theme === 'dark' ? 'Modo claro' : 'Modo escuro'}</button>
+        {installStatus !== 'installed' && <button type="button" className="mobile-menu-row" onClick={() => { close(); requestPwaInstall(); }}><Download size={20} />Instalar app</button>}
         <button type="button" className="mobile-menu-row text-red-600 dark:text-red-400" onClick={async () => { await signOut(); window.location.replace('/'); }}><LogOut size={20} />Sair do sistema</button>
       </div>
     </dialog>

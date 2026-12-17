@@ -71,3 +71,6 @@ export const usePwaInstall = () => ({
   status: useSyncExternalStore(controller.subscribe, controller.getStatus, () => 'manual' as const),
   install: controller.install
 });
+
+// Mantém a instalação acessível pelo menu após dispensar o aviso.
+export const requestPwaInstall = () => window.dispatchEvent(new Event('kell:install-app'));

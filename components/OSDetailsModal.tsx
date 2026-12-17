@@ -306,6 +306,10 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
 
   const plannedDuration = Number(durationInput.hours) * 60 + Number(durationInput.minutes);
   const durationValid = /^\d+$/.test(durationInput.hours) && /^\d+$/.test(durationInput.minutes) && Number(durationInput.minutes) < 60 && Number.isInteger(plannedDuration) && plannedDuration >= 1 && plannedDuration <= 525600;
+  const resetAssemblyDuration = () => {
+    const minutes = Math.min(99 * 60 + 59, parseDuration(gearbox?.assemblyTime));
+    setDurationInput({ hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60).padStart(2, '0') });
+  };
   const openScheduling = (rescheduling = false) => {
     setIsRescheduling(rescheduling);
     if (!rescheduling) setTempTime('');
@@ -1041,7 +1045,7 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
                     <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-widest">Agendar Montagem</h3>
                     <p className="text-[9px] text-indigo-500 dark:text-indigo-400 font-bold uppercase tracking-tight">Defina o técnico e escolha um slot de horário livre.</p>
                   </div>
-                  <AssemblyDurationInput value={durationInput} onChange={setDurationInput} valid={durationValid} />
+                  <AssemblyDurationInput value={durationInput} onChange={setDurationInput} valid={durationValid} onReset={resetAssemblyDuration} />
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
