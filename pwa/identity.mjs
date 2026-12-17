@@ -7,9 +7,7 @@ export const tenantIdFromPath = path => {
 export const pwaStorageKey = id => `kell:pwa:${id.toLowerCase()}`;
 export const tenantManifestUrl = (id, name, version, storageOrigin) => {
   const params = new URLSearchParams({ tenant: id, name });
-  if (version) {
-    params.set('version', version);
-    if (storageOrigin) params.set('storage', storageOrigin);
-  }
+  if (version) params.set('version', version);
+  if (version && storageOrigin) params.set('storage', storageOrigin);
   return `/api/pwa-manifest?${params}`;
 };

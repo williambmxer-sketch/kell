@@ -55,7 +55,7 @@ export const prepareTenantPwa = async (tenantId: string, name: string, logo?: st
             }
         }
     }
-    const storageOrigin = new URL(import.meta.env.VITE_SUPABASE_URL).origin;
+    const storageOrigin = version ? new URL(import.meta.env.VITE_SUPABASE_URL).origin : undefined;
     const manifestUrl = tenantManifestUrl(tenantId, name, version, storageOrigin);
     localStorage.setItem(pwaStorageKey(tenantId), JSON.stringify({ manifestUrl }));
     return manifestUrl;

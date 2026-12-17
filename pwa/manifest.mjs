@@ -16,10 +16,12 @@ export function serveTenantManifest(req, res, supabaseUrl) {
   let storageOrigin;
   if (version) {
     try {
-      const url = new URL(supabaseUrl || params.get('storage'));
-      if (url.protocol !== 'https:' || (!supabaseUrl && !url.hostname.endsWith('.supabase.co'))) {
-        throw new Error('URL inválida');
-      }
+      const requested = params.get('storage');
+      const fallback = requested ? new URL(requested) : null;
+      const trustedFallback = fallback && /^[a-z0-9-]+\.supabase\.co$/i.test(fallback.hostname)
+        && fallback.protocol === 'https:' && !fallback.username && !fallback.password ? fallback.origin : undefined;
+      const url = new URL(supabaseUrl || trustedFallback);
+      if (url.protocol !== 'https:') throw new Error('URL inválida');
       storageOrigin = url.origin;
     } catch {
       res.statusCode = 503;
