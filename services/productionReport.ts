@@ -1,8 +1,9 @@
-import type { Client, Mechanic, Vehicle, WorkshopOrder } from '../types';
+import type { Client, Mechanic, OSStatus, Vehicle, WorkshopOrder } from '../types';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
-import { formatProductionDate } from '../utils/productionPanel';
+import { formatProductionDate, productionReportOrders } from '../utils/productionPanel';
 
-export const exportProductionReport = async (orders: WorkshopOrder[], vehicles: Vehicle[], clients: Client[], mechanics: Mechanic[], workshop: string, filters: string) => {
+export const exportProductionReport = async (orders: WorkshopOrder[], vehicles: Vehicle[], clients: Client[], mechanics: Mechanic[], workshop: string, filters: string, statusFilter: OSStatus | 'all') => {
+  const reportOrders = productionReportOrders(orders, statusFilter);
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const widths = [16, 37, 22, 39, 36, 22, 34, 35, 36];
@@ -14,7 +15,7 @@ export const exportProductionReport = async (orders: WorkshopOrder[], vehicles: 
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15);
     pdf.text(`${workshop} - Painel de Produção`, margin, 15);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
-    pdf.text(`Emitido em ${formatProductionDate(new Date().toISOString())} | ${orders.length} OS`, margin, 21);
+    pdf.text(`Emitido em ${formatProductionDate(new Date().toISOString())} | ${reportOrders.length} OS`, margin, 21);
     const filterLines = pdf.splitTextToSize(`Filtros: ${filters}`, 277) as string[];
     pdf.text(filterLines, margin, 26);
     y = 29 + filterLines.length * 4;
@@ -25,7 +26,7 @@ export const exportProductionReport = async (orders: WorkshopOrder[], vehicles: 
     y += 8;
   };
   header();
-  orders.forEach((order, row) => {
+  reportOrders.forEach((order, row) => {
     const vehicle = vehicles.find(v => v.id === order.vehicleId);
     const client = clients.find(c => c.id === vehicle?.clientId);
     const mechanic = mechanics.find(m => m.id === order.mechanicId);

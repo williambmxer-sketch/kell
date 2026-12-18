@@ -110,9 +110,11 @@ const Dashboard: React.FC = () => {
         `Status: ${statusFilter === 'all' ? 'Em andamento' : STATUS_CONFIG[statusFilter].label}`,
         `Mecânico: ${mechanics.find(m => m.id === mechanicFilter)?.name || 'Todos'}`,
         searchTerm ? `Busca: ${searchTerm}` : '',
-        isDateFilterEnabled ? `Finalizados: ${dateRange.start || 'início'} a ${dateRange.end || 'hoje'}` : ''
+        isDateFilterEnabled && statusFilter === OSStatus.FINISHED
+          ? `Finalizados: ${dateRange.start || 'início'} a ${dateRange.end || 'hoje'}`
+          : ''
       ].filter(Boolean).join(' | ');
-      await exportProductionReport(listOrders, vehicles, clients, mechanics, settings?.nome_oficina || 'Oficina', filterText);
+      await exportProductionReport(listOrders, vehicles, clients, mechanics, settings?.nome_oficina || 'Oficina', filterText, statusFilter);
     } catch (error) { console.error(error); toast.error('Não foi possível exportar o PDF.'); }
     finally { setExporting(false); }
   };

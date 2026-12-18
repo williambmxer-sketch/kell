@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OSStatus, Priority } from '../types.ts';
-import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, productionWeekday, sortProductionOrders } from '../utils/productionPanel.ts';
+import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, productionReportOrders, productionWeekday, sortProductionOrders } from '../utils/productionPanel.ts';
 
 const order = (id, createdAt, priority, scheduledDate) => ({ id, createdAt, priority, scheduledDate, status: OSStatus.BUDGET });
 const orders = [
@@ -23,6 +23,17 @@ test('separa finalizadas dos status ativos', () => {
   assert.equal(matchesProductionStatus(OSStatus.FINISHED, 'all'), false);
   assert.equal(matchesProductionStatus(OSStatus.FINISHED, OSStatus.FINISHED), true);
   assert.equal(matchesProductionStatus(OSStatus.EXECUTION, OSStatus.FINISHED), false);
+});
+
+test('PDF exclui finalizadas até que esse status seja selecionado', () => {
+  const mixed = [
+    { ...orders[0], status: OSStatus.EXECUTION },
+    { ...orders[1], status: OSStatus.FINISHED },
+    { ...orders[2], status: OSStatus.BUDGET }
+  ];
+  assert.deepEqual(ids(productionReportOrders(mixed, 'all')), ['2', '3']);
+  assert.deepEqual(ids(productionReportOrders(mixed, OSStatus.EXECUTION)), ['2']);
+  assert.deepEqual(ids(productionReportOrders(mixed, OSStatus.FINISHED)), ['1']);
 });
 
 test('ordena por chegada, prioridade e agendamento com datas ausentes no fim', () => {

@@ -11,7 +11,12 @@ const priorityRank: Record<Priority, number> = { [Priority.HIGH]: 3, [Priority.M
 const statuses = Object.values(OSStatus);
 
 export const matchesProductionStatus = (status: OSStatus, filter: OSStatus | 'all') =>
-  status !== OSStatus.RECEPTION && (filter === 'all' ? status !== OSStatus.FINISHED : status === filter);
+  filter === 'all'
+    ? [OSStatus.BUDGET, OSStatus.APPROVAL, OSStatus.SCHEDULED, OSStatus.EXECUTION].includes(status)
+    : status !== OSStatus.RECEPTION && status === filter;
+
+export const productionReportOrders = (orders: WorkshopOrder[], filter: OSStatus | 'all') =>
+  orders.filter(order => matchesProductionStatus(order.status, filter));
 
 export const getStageDate = (order: WorkshopOrder, history: OrderHistory[], status: OSStatus): string | null => {
   const label = normalizeProductionText(STATUS_CONFIG[status].label);
