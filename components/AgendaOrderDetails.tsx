@@ -90,6 +90,7 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
         </header>
 
         <div className="agenda-os-body">
+          <div className="agenda-os-summary">
           <section className="agenda-os-schedule" aria-label="Agendamento">
             <CalendarClock size={22} />
             <div><span className="agenda-os-label">{slot.isSpillover ? 'Continuação do agendamento' : 'Agendamento'}</span>
@@ -106,12 +107,14 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
             <section>{mechanic ? <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} className="w-9 h-9" /> : <Wrench size={19} />}
               <div><span className="agenda-os-label">Mecânico responsável</span><strong>{mechanic?.name || 'Não atribuído'}</strong></div></section>
           </div>
+          </div>
 
           <section className="agenda-os-section agenda-os-full agenda-os-budget">
             <div className="agenda-os-budget-heading"><div><span className="agenda-os-label">Composição da ordem</span>
               <h3><Package size={18} /> Orçamento e itens <span className="agenda-os-count">{items.length}</span></h3></div>
               {loadState === 'ready' && items.length > 0 && <div className="agenda-os-budget-total"><span>Total da OS</span><strong>{currency(subtotal - discount)}</strong></div>}
             </div>
+            <div className="agenda-os-budget-scroll" role="region" aria-label="Itens e observações do orçamento" tabIndex={0}>
             {loadState === 'loading' ? <p className="agenda-os-empty" role="status">Carregando itens do orçamento…</p>
               : loadState === 'error' ? <div className="agenda-os-load-error" role="alert">Não foi possível carregar o orçamento. <button type="button" onClick={() => setAttempt(n => n + 1)}>Tentar novamente</button></div>
               : items.length ? <>
@@ -123,12 +126,13 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
                   <span>{item.quantity}</span><strong>{currency(item.price * item.quantity)}</strong>
                 </div>)}
               </div>
-              {discount > 0 && <div className="agenda-os-totals">
-                <div><span>Subtotal</span><strong>{currency(subtotal)}</strong></div>
-                <div><span>Desconto</span><strong>− {currency(discount)}</strong></div>
-              </div>}
             </> : <p className="agenda-os-empty">Nenhuma peça ou serviço adicionado ao orçamento.</p>}
             {order.notes?.trim() && <div className="agenda-os-texts"><div><h4>Observações do orçamento</h4><p>{order.notes}</p></div></div>}
+            </div>
+            {loadState === 'ready' && discount > 0 && <div className="agenda-os-totals">
+              <div><span>Subtotal</span><strong>{currency(subtotal)}</strong></div>
+              <div><span>Desconto</span><strong>− {currency(discount)}</strong></div>
+            </div>}
           </section>
 
           <section className="agenda-os-section agenda-os-full agenda-os-technical">
