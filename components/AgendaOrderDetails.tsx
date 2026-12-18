@@ -24,8 +24,10 @@ const categories: Record<VehicleCategory, string> = {
 
 const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, client, mechanic, onDismiss, onOpenOrder }) => {
   const dialog = useRef<HTMLDialogElement>(null);
+  // A agenda já recebe os itens junto com a OS em fetchOrders.
+  const hasCachedItems = Array.isArray(slot.order.items);
   const [freshOrder, setFreshOrder] = useState<WorkshopOrder | null>(null);
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(hasCachedItems ? 'ready' : 'loading');
   const [attempt, setAttempt] = useState(0);
   const order = freshOrder?.id === slot.order.id ? freshOrder : slot.order;
   const priority = PRIORITY_CONFIG[order.priority];
@@ -54,15 +56,15 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
 
   useEffect(() => {
     let active = true;
-    setLoadState('loading');
+    if (!hasCachedItems) setLoadState('loading');
     fetchOrderDetails(slot.order.id).then(data => {
       if (active) { setFreshOrder(data); setLoadState('ready'); }
     }).catch(error => {
       console.error('Erro ao carregar detalhes da OS', error);
-      if (active) setLoadState('error');
+      if (active && !hasCachedItems) setLoadState('error');
     });
     return () => { active = false; };
-  }, [slot.order.id, attempt]);
+  }, [slot.order.id, hasCachedItems, attempt]);
 
   return (
     <dialog ref={dialog} aria-labelledby="agenda-order-title" className="agenda-order-dialog"
