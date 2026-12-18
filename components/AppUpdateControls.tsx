@@ -1,36 +1,72 @@
-import React, { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { applyAppUpdate, checkForAppUpdate, useAppUpdate } from '../hooks/useAppUpdate';
+import React, { useEffect, useRef, useState } from 'react';
+import { DownloadCloud, RefreshCw } from 'lucide-react';
+import { applyAppUpdate, useAppUpdate } from '../hooks/useAppUpdate';
 
-export function AppUpdateButton({ sidebar = false, onClick }: { sidebar?: boolean; onClick?: () => void }) {
-    const { available } = useAppUpdate();
-    const [message, setMessage] = useState('');
-    const [checking, setChecking] = useState(false);
-    const check = async () => {
-        if (available) { applyAppUpdate(available); return; }
-        setChecking(true);
-        const result = await checkForAppUpdate();
-        setChecking(false);
-        if (result === 'available') { setMessage('Nova versão disponível'); return; }
-        setMessage(result === 'current' ? 'App atualizado' : 'Sem conexão para verificar');
-        window.setTimeout(() => setMessage(''), 4000);
-    };
-    const label = available ? 'Atualizar aplicativo' : checking ? 'Verificando…' : message || 'Verificar atualizações';
-    return <button type="button" className={sidebar ? 'sidebar-action' : 'mobile-menu-row'} title={label}
-        aria-label={label} disabled={checking} onClick={() => { void check(); onClick?.(); }}>
-        {sidebar ? <span className="sidebar-icon-slot"><RefreshCw size={22} />{available && <i className="app-update-dot" />}</span> : <RefreshCw size={20} />}
-        <span className={sidebar ? 'sidebar-label' : undefined}>{label}</span>
-    </button>;
+const storageKey = 'app-update-reminder';
+const reminderDelay = 60 * 60 * 1000;
+
+function readReminder(): { version: string; until: number } | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    return value && typeof value.version === 'string' && Number.isFinite(value.until) ? value : null;
+  } catch { return null; }
 }
 
 export function AppUpdateNotice() {
-    const { available } = useAppUpdate();
-    const [dismissed, setDismissed] = useState<string | null>(null);
-    if (!available || dismissed === available) return null;
-    return <aside className="app-update-notice" role="status">
-        <RefreshCw size={18} />
-        <span>Nova versão disponível</span>
-        <button type="button" onClick={() => applyAppUpdate(available)}>Atualizar</button>
-        <button type="button" aria-label="Lembrar depois" onClick={() => setDismissed(available)}>×</button>
-    </aside>;
+  const { available } = useAppUpdate();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reminder, setReminder] = useState(readReminder);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    const onVisible = () => { if (document.visibilityState === 'visible') setNow(Date.now()); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+
+  const deferred = reminder?.version === available && reminder.until > now;
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element || !available || deferred) return;
+    const openWhenReady = () => {
+      if (document.visibilityState !== 'visible' || element.open) return;
+      if (document.querySelector('dialog[open]:not(.app-update-dialog), .order-modal-overlay')) return;
+      element.showModal();
+    };
+    openWhenReady();
+    const observer = new MutationObserver(openWhenReady);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    document.addEventListener('visibilitychange', openWhenReady);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', openWhenReady);
+      if (element.open) element.close();
+    };
+  }, [available, deferred]);
+
+  const later = () => {
+    if (!available) return;
+    const next = { version: available, until: Date.now() + reminderDelay };
+    setReminder(next);
+    setNow(Date.now());
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* armazenamento indisponível */ }
+  };
+
+  if (!available) return null;
+  return <dialog ref={dialog} className="app-update-dialog" aria-labelledby="app-update-title"
+    aria-describedby="app-update-description"
+    onCancel={event => { event.preventDefault(); later(); }}>
+    <div className="app-update-dialog-content">
+      <span className="app-update-dialog-icon"><DownloadCloud size={23} /></span>
+      <div>
+        <h2 id="app-update-title">Nova versão disponível</h2>
+        <p id="app-update-description">Deseja atualizar o aplicativo agora? A página será recarregada. Salve suas alterações antes de continuar.</p>
+      </div>
+    </div>
+    <div className="app-update-dialog-actions">
+      <button type="button" onClick={later}>Agora não</button>
+      <button type="button" onClick={() => applyAppUpdate(available)}><RefreshCw size={16} /> Sim, atualizar</button>
+    </div>
+  </dialog>;
 }

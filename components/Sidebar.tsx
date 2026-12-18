@@ -7,7 +7,6 @@ import { useTheme } from '../contexts/ThemeContext';
 import { signOut } from '../services/supabase';
 import { useTenantSelection } from './TenantGate';
 import CompanyLogo from './CompanyLogo';
-import { AppUpdateButton } from './AppUpdateControls';
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -79,7 +78,6 @@ const Sidebar: React.FC = () => {
           <span className="sidebar-icon-slot"><Download size={22} /></span>
           <span className="sidebar-label" aria-hidden={isCollapsed}>Instalar app</span>
         </button>}
-        <AppUpdateButton sidebar />
         <button type="button" className="sidebar-action sidebar-logout" aria-label="Sair do Sistema" title="Sair do Sistema"
           onClick={async () => {
             try {

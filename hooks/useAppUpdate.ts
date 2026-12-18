@@ -54,7 +54,6 @@ const subscribe = (listener: () => void) => {
 export const useAppUpdate = () => useSyncExternalStore(subscribe, () => state, () => state);
 
 export function applyAppUpdate(version: string) {
-    if (!window.confirm('Atualizar agora? Alterações ainda não salvas podem ser perdidas.')) return;
     const url = new URL(window.location.href);
     url.searchParams.set('_app_update', version);
     window.location.replace(url.toString());

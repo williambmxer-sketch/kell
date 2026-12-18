@@ -1201,21 +1201,6 @@ html.dark .catalog-file-tab[aria-selected="true"]::before { background: #294339;
   .mobile-order-frame .assembly-duration-input button[title] span { display: none; }
 }
 
-.sidebar-icon-slot:has(.app-update-dot) { position: relative; }
-.app-update-dot {
-  position: absolute; top: 0; right: 0; width: 9px; height: 9px;
-  border-radius: 50%; background: #16a36a;
-}
-.app-update-notice {
-  position: fixed; top: max(.75rem, env(safe-area-inset-top, 0px)); right: .75rem;
-  z-index: 45; display: flex; align-items: center; gap: .55rem;
-  max-width: calc(100vw - 1.5rem); padding: .55rem .7rem;
-  border: 1px solid var(--scroll-thumb); border-radius: .75rem;
-  background: var(--page); color: var(--foreground); box-shadow: 0 4px 18px #0002;
-  font-size: .85rem; font-weight: 650;
-}
-.app-update-notice button { min-height: 36px; padding: .35rem .55rem; border-radius: .45rem; }
-.app-update-notice button:first-of-type { background: #168263; color: white; }
 .order-diagnosis-layout { display: flex; flex-direction: column; gap: 1.5rem; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .order-diagnosis-layout > .order-diagnosis-fields { flex: 1 1 0; min-height: 170px; }
 .order-diagnosis-fields > .order-diagnosis-history { flex: 1 1 0; min-height: 90px; max-height: none; }
@@ -1375,3 +1360,21 @@ html.dark .agenda-os-header-meta strong { color: #e5e5e5; }
   .agenda-os-people, .agenda-os-technical .agenda-os-texts { grid-template-columns: minmax(0, 1fr); }
   .agenda-os-people { gap: 5px; }
 }
+
+.app-update-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(420px, calc(100vw - 32px));
+  max-width: none; padding: 18px; border: 1px solid rgb(148 163 184 / .4);
+  border-radius: 16px; background: #fff; color: #242424; box-shadow: 0 18px 50px #0004;
+}
+html.dark .app-update-dialog { background: #2b2b2b; color: #ededed; border-color: #505050; }
+.app-update-dialog::backdrop { background: #0007; }
+.app-update-dialog-content { display: flex; align-items: flex-start; gap: 12px; }
+.app-update-dialog-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 11px; color: #167153; background: #e0f3e9; }
+html.dark .app-update-dialog-icon { color: #8ce3ba; background: #214536; }
+.app-update-dialog h2 { font-size: 17px; line-height: 1.3; font-weight: 700; margin: 0 0 5px; }
+.app-update-dialog p { font-size: 13px; line-height: 1.5; color: #626262; margin: 0; }
+html.dark .app-update-dialog p { color: #c5c5c5; }
+.app-update-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.app-update-dialog-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 650; background: #e9e9e9; color: #282828; cursor: pointer; }
+.app-update-dialog-actions button:last-child { background: #168263; color: #fff; }
+.app-update-dialog-actions button:focus-visible { outline: 2px solid #2684d8; outline-offset: 2px; }
