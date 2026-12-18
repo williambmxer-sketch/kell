@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
-import { ArrowRight, CalendarClock, CarFront, ClipboardList, Clock3, UserRound, Wrench, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, CalendarClock, CarFront, ClipboardList, Clock3, FileText, ListChecks, Package, UserRound, Wrench, X } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
-import { Client, Mechanic, Vehicle } from '../types';
+import { Client, Mechanic, Vehicle, VehicleCategory, WorkshopOrder } from '../types';
+import { fetchOrderDetails } from '../services/_orders';
 import { AgendaSlot, formatAgendaDate, formatAgendaDuration, formatAgendaTimeRange } from '../utils/agendaPresentation';
 import MechanicAvatar from './MechanicAvatar';
 
@@ -14,20 +15,35 @@ interface AgendaOrderDetailsProps {
   onOpenOrder?: () => void;
 }
 
+const currency = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const categories: Record<VehicleCategory, string> = {
+  [VehicleCategory.PRIVATE]: 'Particular',
+  [VehicleCategory.COMPANY]: 'Empresa / frota',
+  [VehicleCategory.RESTORATION]: 'Restauração / premium'
+};
+
 const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, client, mechanic, onDismiss, onOpenOrder }) => {
   const dialog = useRef<HTMLDialogElement>(null);
-  const { order } = slot;
+  const [freshOrder, setFreshOrder] = useState<WorkshopOrder | null>(null);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const order = freshOrder?.id === slot.order.id ? freshOrder : slot.order;
   const priority = PRIORITY_CONFIG[order.priority];
+  const items = order.items || [];
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const discount = order.discountType === 'percent' ? subtotal * (order.discount || 0) / 100 : order.discount || 0;
   const vehicleName = [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado';
-  const vehicleDetails = [
-    vehicle?.year ? { label: 'Ano', value: String(vehicle.year) } : null,
-    vehicle?.color?.trim() ? { label: 'Cor', value: vehicle.color } : null,
-    vehicle?.transmission?.trim() && vehicle.transmission !== 'N/A' ? { label: 'Câmbio', value: vehicle.transmission } : null
-  ].filter((item): item is { label: string; value: string } => Boolean(item));
   const createdAt = new Date(order.createdAt);
   const triageDate = Number.isNaN(createdAt.getTime()) ? null : createdAt.toLocaleString('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
   });
+  const vehicleDetails = [
+    vehicle?.year ? ['Ano', String(vehicle.year)] : null,
+    vehicle?.color?.trim() ? ['Cor', vehicle.color] : null,
+    vehicle?.transmission?.trim() && vehicle.transmission !== 'N/A' ? ['Câmbio', vehicle.transmission] : null,
+    order.km != null ? ['Quilometragem', `${order.km.toLocaleString('pt-BR')} km`] : null,
+    order.fuelLevel != null ? ['Combustível', `${order.fuelLevel}%`] : null
+  ].filter((entry): entry is string[] => entry !== null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -36,78 +52,106 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
     return () => { if (element.open) element.close(); };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setLoadState('loading');
+    fetchOrderDetails(slot.order.id).then(data => {
+      if (active) { setFreshOrder(data); setLoadState('ready'); }
+    }).catch(error => {
+      console.error('Erro ao carregar detalhes da OS', error);
+      if (active) setLoadState('error');
+    });
+    return () => { active = false; };
+  }, [slot.order.id, attempt]);
+
   return (
-    <dialog ref={dialog} aria-labelledby="agenda-order-title" className="agenda-order-dialog w-full max-w-xl p-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-card text-slate-900 dark:text-dark-text shadow-2xl"
+    <dialog ref={dialog} aria-labelledby="agenda-order-title" className="agenda-order-dialog"
       onCancel={event => { event.preventDefault(); onDismiss(); }}
       onClick={event => { if (event.target === event.currentTarget) onDismiss(); }}>
-      <div className="flex flex-col max-h-[90vh]">
-        <header className="shrink-0 px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200 dark:border-dark-border">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                <span title={priority.label} className={`px-2 py-1 rounded-md border text-xs font-bold ${priority.bg} ${priority.color} ${priority.border}`}>OS #{order.id}</span>
-                <span className="px-2 py-1 rounded-md bg-slate-100 dark:bg-dark-elevated text-slate-700 dark:text-dark-secondary text-xs font-semibold">{STATUS_CONFIG[order.status].label}</span>
-                <span className="text-xs font-medium text-slate-600 dark:text-dark-muted">{priority.label}</span>
-              </div>
-              <h2 id="agenda-order-title" className="text-xl sm:text-2xl font-bold leading-tight break-words">{vehicleName}</h2>
-              {vehicle?.plate && <p className="mt-1 text-sm font-mono font-semibold text-slate-600 dark:text-dark-secondary">{vehicle.plate}</p>}
+      <div className="agenda-os-layout">
+        <header className="agenda-os-header">
+          <div className="agenda-os-heading">
+            <span className="agenda-os-document-label">Ordem de serviço</span>
+            <div className="agenda-os-badges">
+              <span className="agenda-os-number">OS #{order.id}</span>
+              <span className="agenda-os-status">{STATUS_CONFIG[order.status].label}</span>
+              <span className={`agenda-os-priority ${priority.bg} ${priority.color} ${priority.border}`}>{priority.label}</span>
             </div>
-            <button type="button" autoFocus aria-label="Fechar detalhes" onClick={onDismiss}
-              className="p-2 rounded-lg text-slate-600 dark:text-dark-secondary hover:bg-slate-100 dark:hover:bg-dark-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500">
-              <X size={20} />
-            </button>
+            <h2 id="agenda-order-title">{vehicleName}</h2>
+            <div className="agenda-os-header-meta">
+              <span><CarFront size={14} /> {vehicle?.plate || 'Sem placa'}</span>
+              <span>{categories[order.category] || 'Atendimento'}</span>
+              {vehicleDetails.map(([label, value]) => <span key={label}>{label} <strong>{value}</strong></span>)}
+            </div>
           </div>
+          <button type="button" autoFocus aria-label="Fechar detalhes" className="agenda-os-close" onClick={onDismiss}><X size={20} /></button>
         </header>
 
-        <div className="overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 space-y-5">
-          <section aria-label="Horário do agendamento" className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-primary p-4">
-            <span className="p-2.5 rounded-lg bg-slate-200 dark:bg-dark-elevated text-slate-700 dark:text-dark-secondary shrink-0"><CalendarClock size={20} /></span>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-slate-600 dark:text-dark-muted">{slot.isSpillover ? 'Continuação do agendamento' : 'Agendamento'}</p>
-              <p className="font-semibold text-sm">{formatAgendaDate(slot.date)}</p>
-              <p className="font-bold text-lg leading-tight mt-0.5">{formatAgendaTimeRange(slot.startMin, slot.duration)}</p>
+        <div className="agenda-os-body">
+          <section className="agenda-os-schedule" aria-label="Agendamento">
+            <CalendarClock size={22} />
+            <div><span className="agenda-os-label">{slot.isSpillover ? 'Continuação do agendamento' : 'Agendamento'}</span>
+              <strong>{formatAgendaDate(slot.date)}</strong>
+              <b className="agenda-os-time">{formatAgendaTimeRange(slot.startMin, slot.duration)}</b>
             </div>
-            {order.estimatedDuration != null && <div className="text-right text-xs text-slate-600 dark:text-dark-muted shrink-0">
-              <Clock3 size={15} className="ml-auto mb-1" />
-              <span className="font-semibold">{formatAgendaDuration(order.estimatedDuration)}</span>
-              <p>Previsto</p>
-            </div>}
+            {order.estimatedDuration != null && <div className="agenda-os-duration"><Clock3 size={16} />
+              <strong>{formatAgendaDuration(order.estimatedDuration)}</strong><span>Tempo previsto</span></div>}
           </section>
 
-          <section aria-label="Cliente e mecânico" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex items-start gap-3 min-w-0">
-              <span className="p-2 rounded-lg bg-slate-100 dark:bg-dark-elevated text-slate-600 dark:text-dark-secondary shrink-0"><UserRound size={17} /></span>
-              <div className="min-w-0"><p className="text-xs text-slate-600 dark:text-dark-muted">Cliente</p>
-                <p className="text-sm font-semibold break-words">{client?.name || 'Não informado'}</p></div>
+          <div className="agenda-os-people">
+            <section><UserRound size={19} /><div><span className="agenda-os-label">Cliente</span>
+              <strong>{client?.name || 'Não informado'}</strong>{client?.phone && <small>{client.phone}</small>}</div></section>
+            <section>{mechanic ? <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} className="w-9 h-9" /> : <Wrench size={19} />}
+              <div><span className="agenda-os-label">Mecânico responsável</span><strong>{mechanic?.name || 'Não atribuído'}</strong></div></section>
+          </div>
+
+          <section className="agenda-os-section agenda-os-full agenda-os-budget">
+            <div className="agenda-os-budget-heading"><div><span className="agenda-os-label">Composição da ordem</span>
+              <h3><Package size={18} /> Orçamento e itens <span className="agenda-os-count">{items.length}</span></h3></div>
+              {loadState === 'ready' && items.length > 0 && <div className="agenda-os-budget-total"><span>Total da OS</span><strong>{currency(subtotal - discount)}</strong></div>}
             </div>
-            <div className="flex items-start gap-3 min-w-0">
-              {mechanic ? <MechanicAvatar name={mechanic.name} color={mechanic.color} photoPath={mechanic.photoPath} className="w-9 h-9" />
-                : <span className="p-2 rounded-lg bg-slate-100 dark:bg-dark-elevated text-slate-600 dark:text-dark-secondary shrink-0"><Wrench size={17} /></span>}
-              <div className="min-w-0"><p className="text-xs text-slate-600 dark:text-dark-muted">Mecânico responsável</p>
-                <p className="text-sm font-semibold break-words">{mechanic?.name || 'Não atribuído'}</p></div>
+            {loadState === 'loading' ? <p className="agenda-os-empty" role="status">Carregando itens do orçamento…</p>
+              : loadState === 'error' ? <div className="agenda-os-load-error" role="alert">Não foi possível carregar o orçamento. <button type="button" onClick={() => setAttempt(n => n + 1)}>Tentar novamente</button></div>
+              : items.length ? <>
+              <div className="agenda-os-items">
+                <div className="agenda-os-item-head"><span>Descrição</span><span>Qtd.</span><span>Total</span></div>
+                {items.map(item => <div className="agenda-os-item" key={item.id}>
+                  <div><strong>{item.description}</strong><small>{item.type === 'PART' ? 'Peça' : 'Serviço'} · {currency(item.price)} / un.</small>
+                    {item.waitingForParts && <small>Aguardando peça{item.expectedArrival ? ` · ${item.expectedArrival}` : ''}</small>}</div>
+                  <span>{item.quantity}</span><strong>{currency(item.price * item.quantity)}</strong>
+                </div>)}
+              </div>
+              {discount > 0 && <div className="agenda-os-totals">
+                <div><span>Subtotal</span><strong>{currency(subtotal)}</strong></div>
+                <div><span>Desconto</span><strong>− {currency(discount)}</strong></div>
+              </div>}
+            </> : <p className="agenda-os-empty">Nenhuma peça ou serviço adicionado ao orçamento.</p>}
+            {order.notes?.trim() && <div className="agenda-os-texts"><div><h4>Observações do orçamento</h4><p>{order.notes}</p></div></div>}
+          </section>
+
+          <section className="agenda-os-section agenda-os-full agenda-os-technical">
+            <h3><ClipboardList size={17} /> Informações técnicas</h3>
+            <div className="agenda-os-texts">
+              <div><h4>Relato do cliente</h4><p>{order.reportedFault?.trim() || 'Sem relato informado.'}</p></div>
+              <div><h4>Diagnóstico técnico</h4><p>{order.diagnosis?.trim() || 'Não informado.'}</p></div>
             </div>
           </section>
 
-          {vehicleDetails.length > 0 && <section className="border-t border-slate-200 dark:border-dark-border pt-4">
-            <h3 className="flex items-center gap-2 text-sm font-semibold mb-2"><CarFront size={16} className="text-slate-600 dark:text-dark-muted" /> Dados do veículo</h3>
-            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              {vehicleDetails.map(item => <div key={item.label} className="flex gap-1.5"><dt className="text-slate-600 dark:text-dark-muted">{item.label}</dt><dd className="font-semibold">{item.value}</dd></div>)}
-            </dl>
+          {!!order.checklist?.length && <section className="agenda-os-section">
+            <h3><ListChecks size={17} /> Checklist</h3>
+            <ul className="agenda-os-checklist">{order.checklist.map(item => <li key={item.id}>
+              <span>{item.label}</span><small>{item.checked ? 'Concluído' : 'Pendente'}</small>
+            </li>)}</ul>
           </section>}
-
-          <section className="border-t border-slate-200 dark:border-dark-border pt-4 space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={16} className="text-slate-600 dark:text-dark-muted" /> Informações da OS</h3>
-            <div><h4 className="text-xs font-semibold text-slate-600 dark:text-dark-muted mb-1">Relato do cliente</h4>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{order.reportedFault?.trim() || 'Sem relato informado.'}</p></div>
-            <div><h4 className="text-xs font-semibold text-slate-600 dark:text-dark-muted mb-1">Diagnóstico técnico</h4>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{order.diagnosis?.trim() || 'Não informado.'}</p></div>
-          </section>
+          {!!order.documents?.length && <section className="agenda-os-section">
+            <h3><FileText size={17} /> Documentos</h3>
+            <ul className="agenda-os-checklist">{order.documents.map(doc => <li key={doc.id}><span>{doc.name}</span><small>{doc.type}</small></li>)}</ul>
+          </section>}
         </div>
-
-        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3 border-t border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-primary">
-          {triageDate && <p className="text-xs text-slate-600 dark:text-dark-muted">Triagem em {triageDate}</p>}
-          {onOpenOrder && <button type="button" onClick={onOpenOrder} className="agenda-open-order">Abrir OS <ArrowRight size={16} /></button>}
-          <button type="button" onClick={onDismiss} className="ml-auto px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white dark:bg-dark-elevated dark:hover:bg-dark-border-strong text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-500">Fechar</button>
+        <footer className="agenda-os-footer">
+          {triageDate && <span>Triagem em {triageDate}</span>}
+          <div><button type="button" className="agenda-os-secondary" onClick={onDismiss}>Fechar</button>
+            {onOpenOrder && <button type="button" className="agenda-os-primary" onClick={onOpenOrder}>Abrir OS <ArrowRight size={16} /></button>}</div>
         </footer>
       </div>
     </dialog>

@@ -85,6 +85,14 @@ export const fetchOrders = async (): Promise<WorkshopOrder[]> => {
     return orders;
 };
 
+export const fetchOrderDetails = async (id: string): Promise<WorkshopOrder> => {
+    const { data, error } = await tenantFrom('ordens_servico')
+        .select('*, itens_ordem (*), itens_checklist (*), order_documents (*)')
+        .eq('id', id).single();
+    if (error) throw error;
+    return mapOrderFromDB(data, data.itens_ordem || [], data.itens_checklist || []);
+};
+
 export const createOrder = async (order: WorkshopOrder): Promise<WorkshopOrder> => {
     const newId = await getNextId('ordens_servico');
     const { data: newOrder, error } = await tenantFrom('ordens_servico').insert({
