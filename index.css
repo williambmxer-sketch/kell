@@ -1070,14 +1070,64 @@ html.dark .order-classification [data-category="PRIVATE"] { --classification-bg:
 .order-diagnosis-fields > .order-diagnosis-entry { order: 1; }
 .order-diagnosis-fields > .order-diagnosis-history { order: 2; min-height: 90px; }
 .order-diagnosis-fields > :first-child { order: 0; }
-.catalog-file-tabs { display: flex; flex-shrink: 0; align-items: end; gap: .25rem; padding: .55rem .65rem 0; overflow-x: auto; border-bottom: 1px solid var(--scroll-thumb); background: var(--page); }
-.catalog-file-tab { position: relative; display: flex; flex-shrink: 0; align-items: center; gap: .5rem; padding: .75rem 1.5rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--foreground); background: transparent; border-radius: .6rem .6rem 0 0; isolation: isolate; }
-.catalog-file-tab::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 1px solid var(--scroll-thumb); border-bottom: 0; border-radius: .6rem .6rem 0 0; background: var(--page); clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%); }
-.catalog-file-tab[aria-selected="true"] { color: #27634f; }
-.catalog-file-tab[aria-selected="true"]::before { background: #dceee6; border-color: #9dbfae; }
-html.dark .catalog-file-tab[aria-selected="true"] { color: #a7ddc6; }
-html.dark .catalog-file-tab[aria-selected="true"]::before { background: #294339; border-color: #486958; }
-.catalog-file-tab:focus-visible { outline: 2px solid #648db7; outline-offset: -3px; }
+.catalog-file-tabs {
+  --catalog-panel: #fff;
+  --catalog-tab-line: #a8b0bb;
+  --catalog-tab-top: #f5f6f8;
+  --catalog-tab-middle: #eef0f3;
+  --catalog-tab-bottom: #e8ebef;
+  --catalog-selected-top: #ffc17b;
+  --catalog-selected-middle: #ffdbb1;
+  --catalog-selected-fade: #fff1e0;
+  --catalog-selected-line: #cc873b;
+  --catalog-selected-text: #783b09;
+  display: flex; flex-shrink: 0; align-items: end; gap: 0;
+  padding: .55rem .65rem 0; overflow-x: auto;
+  background: linear-gradient(to top, var(--catalog-tab-line) 1px, transparent 1px), var(--page);
+}
+html.dark .catalog-file-tabs {
+  --catalog-panel: rgb(var(--dark-card));
+  --catalog-tab-line: #59616c;
+  --catalog-tab-top: #34383f;
+  --catalog-tab-middle: #2c3036;
+  --catalog-tab-bottom: #272a30;
+  --catalog-selected-top: #86501f;
+  --catalog-selected-middle: #5d3d25;
+  --catalog-selected-fade: #3b3028;
+  --catalog-selected-line: #ce914f;
+  --catalog-selected-text: #ffe1bd;
+}
+.catalog-file-tab {
+  --tab-top: var(--catalog-tab-top);
+  --tab-middle: var(--catalog-tab-middle);
+  --tab-fade: var(--catalog-tab-bottom);
+  --tab-bottom: var(--catalog-tab-bottom);
+  --tab-stroke: var(--catalog-tab-line);
+  position: relative; z-index: 1; isolation: isolate; display: flex; flex-shrink: 0; align-items: center;
+  gap: .5rem; height: 44px; padding: 0 30px;
+  font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--foreground); background: transparent;
+}
+.catalog-file-tab + .catalog-file-tab { margin-left: -14px; }
+.catalog-tab-art {
+  position: absolute; inset: 0; width: 100%; height: 44px; z-index: -1;
+  pointer-events: none; shape-rendering: geometricPrecision;
+}
+.catalog-tab-fill-top { stop-color: var(--tab-top); }
+.catalog-tab-fill-middle { stop-color: var(--tab-middle); }
+.catalog-tab-fill-fade { stop-color: var(--tab-fade); }
+.catalog-tab-fill-bottom { stop-color: var(--tab-bottom); }
+.catalog-tab-edge-stroke { fill: none; stroke: var(--tab-stroke); stroke-width: 1.5; stroke-linejoin: round; }
+.catalog-file-tab[aria-selected="true"] {
+  --tab-top: var(--catalog-selected-top);
+  --tab-middle: var(--catalog-selected-middle);
+  --tab-fade: var(--catalog-selected-fade);
+  --tab-bottom: var(--catalog-panel);
+  --tab-stroke: var(--catalog-selected-line);
+  z-index: 3;
+  color: var(--catalog-selected-text);
+}
+.catalog-file-tab:focus-visible { outline: none; --tab-stroke: #648db7; }
 
 .order-classification-control { position: relative; display: block; min-width: 0; }
 .order-classification-control::before { content: ''; position: absolute; z-index: 1; left: .85rem; top: 50%; width: .45rem; height: .45rem; transform: translateY(-50%); border-radius: 50%; background: var(--classification-text, var(--foreground)); pointer-events: none; }

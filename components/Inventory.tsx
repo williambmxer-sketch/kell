@@ -1,5 +1,5 @@
 
-import React, { useContext, useState } from 'react';
+import React, { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { WorkshopContext } from '../App';
 import { AlertTriangle, Package, TrendingUp, Settings2, Cpu, Trash2, Edit3, X, Save, Clock, CreditCard, FileText, Wrench } from 'lucide-react';
 import { InventoryItem, Service, Gearbox, PaymentMethod } from '../types';
@@ -7,6 +7,32 @@ import GearboxReport from './Reports/GearboxReport';
 import MechanicsPanel from './MechanicsPanel';
 import MechanicModal from './MechanicModal';
 import { RegistrationSearch, RegistrationAddButton } from './RegistrationControls';
+
+const CatalogTabEdges = () => {
+  const gradientId = `catalog-tab-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const svg = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(150);
+  useLayoutEffect(() => {
+    const element = svg.current;
+    if (!element) return;
+    const measure = () => setWidth(Math.max(46, element.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const outline = `M0.75 44 Q12.75 44 12.75 32 V10 Q12.75 0.75 22.75 0.75 H${width - 22.75} Q${width - 12.75} 0.75 ${width - 12.75} 10 V32 Q${width - 12.75} 44 ${width - 0.75} 44`;
+  return <svg ref={svg} className="catalog-tab-art" width="100%" height="44" aria-hidden="true" focusable="false">
+    <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" className="catalog-tab-fill-top" />
+      <stop offset="40%" className="catalog-tab-fill-middle" />
+      <stop offset="78%" className="catalog-tab-fill-fade" />
+      <stop offset="100%" className="catalog-tab-fill-bottom" />
+    </linearGradient></defs>
+    <path fill={`url(#${gradientId})`} d={`${outline} Z`} />
+    <path className="catalog-tab-edge-stroke" d={outline} />
+  </svg>;
+};
 
 const Inventory: React.FC = () => {
   const context = useContext(WorkshopContext);
@@ -114,32 +140,32 @@ const Inventory: React.FC = () => {
           <button
             role="tab" aria-selected={activeTab === 'parts'} onClick={() => { setActiveTab('parts'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <Package className="w-3.5 h-3.5" /> Peças
+            <CatalogTabEdges /><Package className="w-3.5 h-3.5" /> Peças
           </button>
           <button
             role="tab" aria-selected={activeTab === 'gearboxes'} onClick={() => { setActiveTab('gearboxes'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <Cpu className="w-3.5 h-3.5" /> Câmbios
+            <CatalogTabEdges /><Cpu className="w-3.5 h-3.5" /> Câmbios
           </button>
           <button
             role="tab" aria-selected={activeTab === 'brands'} onClick={() => { setActiveTab('brands'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <Settings2 className="w-3.5 h-3.5" /> Marcas
+            <CatalogTabEdges /><Settings2 className="w-3.5 h-3.5" /> Marcas
           </button>
           <button
             role="tab" aria-selected={activeTab === 'services'} onClick={() => { setActiveTab('services'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <Settings2 className="w-3.5 h-3.5" /> Serviços
+            <CatalogTabEdges /><Settings2 className="w-3.5 h-3.5" /> Serviços
           </button>
           <button
             role="tab" aria-selected={activeTab === 'payment-methods'} onClick={() => { setActiveTab('payment-methods'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <CreditCard className="w-3.5 h-3.5" /> Pagamento
+            <CatalogTabEdges /><CreditCard className="w-3.5 h-3.5" /> Pagamento
           </button>
           <button
             role="tab" aria-selected={activeTab === 'mechanics'} onClick={() => { setActiveTab('mechanics'); setSearchTerm(''); }} className="catalog-file-tab"
           >
-            <Wrench className="w-3.5 h-3.5" /> Mecânicos
+            <CatalogTabEdges /><Wrench className="w-3.5 h-3.5" /> Mecânicos
           </button>
         </div>
 
