@@ -1,10 +1,10 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Clock, UserRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Client, Mechanic, Vehicle } from '../types';
-import { STATUS_CONFIG } from '../constants';
-import { AgendaSlot, formatAgendaDate, formatAgendaTimeRange } from '../utils/agendaPresentation';
+import { AgendaSlot, formatAgendaDate } from '../utils/agendaPresentation';
 import { agendaDateKey } from '../utils/agendaMonth';
 import { groupMobileAgenda } from '../utils/mobileAgenda';
+import MobileAgendaCard from './MobileAgendaCard';
 
 export default function MobileAgendaList({ date, today, slots, vehicles, clients, mechanics, filter, onFilter, onDate, onOpen }: {
   date: Date; today: Date; slots: AgendaSlot[]; vehicles: Vehicle[]; clients: Client[]; mechanics: Mechanic[];
@@ -41,13 +41,8 @@ export default function MobileAgendaList({ date, today, slots, vehicles, clients
           const vehicle = vehicles.find(v => v.id === slot.order.vehicleId);
           const client = clients.find(c => c.id === vehicle?.clientId);
           const mechanic = mechanics.find(m => m.id === slot.order.mechanicId);
-          return <button type="button" key={`${slot.order.id}-${key}`} onClick={() => onOpen(slot)} className="mobile-agenda-entry">
-            <span className="agenda-entry-top"><span className="agenda-entry-time"><Clock size={15} />{formatAgendaTimeRange(slot.startMin, slot.duration)}</span><span className="agenda-entry-number">OS #{slot.order.id}</span></span>
-            <strong className="agenda-entry-title">{[vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado'}</strong>
-            <span className="agenda-entry-meta">{vehicle?.plate || 'Sem placa'} · {client?.name || 'Cliente não informado'}</span>
-            <span className="agenda-entry-bottom"><span className="agenda-entry-mechanic"><UserRound size={15} />{mechanic?.name || 'Sem mecânico'}</span>
-              <span className="agenda-entry-status">{STATUS_CONFIG[slot.order.status].label}{slot.isSpillover ? ' · Continuação' : ''}</span></span>
-          </button>;
+          return <div key={`${slot.order.id}-${key}`}><MobileAgendaCard slot={slot} vehicle={vehicle}
+            client={client} mechanic={mechanic} onOpenOrder={() => onOpen(slot)} /></div>;
         })}
       </section>;
     })}

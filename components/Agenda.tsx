@@ -184,9 +184,7 @@ const Agenda: React.FC = () => {
   if (mobile) return <>
     <MobileAgendaList date={currentDate} today={workshopToday()} slots={processOrdersForView}
       vehicles={vehicles} clients={clients} mechanics={activeMechanics} filter={mechanicFilter}
-      onFilter={setMechanicFilter} onDate={setCurrentDate} onOpen={openSlot} />
-    {viewOnlySlot && <AgendaOrderDetails slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)}
-      onOpenOrder={() => { setMobileOrderId(viewOnlySlot.order.id); setViewOnlySlot(null); }} />}
+      onFilter={setMechanicFilter} onDate={setCurrentDate} onOpen={slot => setMobileOrderId(slot.order.id)} />
     {mobileOrderId && orders.find(order => order.id === mobileOrderId) && <OSDetailsModal
       order={orders.find(order => order.id === mobileOrderId)!} onClose={() => setMobileOrderId(null)} />}
   </>;
