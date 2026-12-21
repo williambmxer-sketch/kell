@@ -310,10 +310,10 @@ const Dashboard: React.FC = () => {
                           </div>
                         )}
 
-                        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-dark-border flex items-center justify-between text-slate-400 dark:text-dark-muted">
+                        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-dark-border flex flex-wrap items-center justify-between gap-2 text-slate-500 dark:text-dark-muted">
                           <div className="flex items-center gap-1 text-[10px] font-bold">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>{new Date(order.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Atualizado em {formatProductionDate(order.updatedAt)}</span>
                           </div>
                           {order.items?.some(i => i.waitingForParts) ? (
                             (() => {
