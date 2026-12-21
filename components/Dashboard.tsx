@@ -298,7 +298,14 @@ const Dashboard: React.FC = () => {
                         className="bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border p-4 rounded-2xl border shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all cursor-pointer group"
                       >
                         <div className="flex justify-between items-center gap-2 mb-2">
-                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[13px] font-bold text-slate-800 dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text">OS #{order.id}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[13px] font-bold text-slate-800 dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text">OS #{order.id}</span>
+                            <button type="button" aria-label={`Visualizar OS #${order.id}`} title="Visualizar OS"
+                              onClick={event => { event.stopPropagation(); setPreviewOrderId(order.id); }}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900">
+                              <Eye size={17} aria-hidden="true" />
+                            </button>
+                          </div>
                           <div className={`rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${priorityInfo.bg} ${priorityInfo.color} ${priorityInfo.border}`}>
                             {priorityInfo.label}
                           </div>
@@ -347,11 +354,6 @@ const Dashboard: React.FC = () => {
                               <span>{mechanics.find(m => m.id === order.mechanicId)?.name || 'Mecânico'}</span>
                             </div>
                           ) : null}
-                          <button type="button" aria-label={`Visualizar OS #${order.id}`} title="Visualizar OS"
-                            onClick={event => { event.stopPropagation(); setPreviewOrderId(order.id); }}
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900">
-                            <Eye size={17} aria-hidden="true" />
-                          </button>
                         </div>
                       </div>
                     );
