@@ -7,7 +7,8 @@ import { AgendaSlot, formatAgendaDate, formatAgendaDuration, formatAgendaTimeRan
 import MechanicAvatar from './MechanicAvatar';
 
 interface AgendaOrderDetailsProps {
-  slot: AgendaSlot;
+  order: WorkshopOrder;
+  slot?: AgendaSlot;
   vehicle?: Vehicle;
   client?: Client;
   mechanic?: Mechanic;
@@ -22,14 +23,14 @@ const categories: Record<VehicleCategory, string> = {
   [VehicleCategory.RESTORATION]: 'Restauração / premium'
 };
 
-const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, client, mechanic, onDismiss, onOpenOrder }) => {
+const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ order: initialOrder, slot, vehicle, client, mechanic, onDismiss, onOpenOrder }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   // A agenda já recebe os itens junto com a OS em fetchOrders.
-  const hasCachedItems = Array.isArray(slot.order.items);
+  const hasCachedItems = Array.isArray(initialOrder.items);
   const [freshOrder, setFreshOrder] = useState<WorkshopOrder | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(hasCachedItems ? 'ready' : 'loading');
   const [attempt, setAttempt] = useState(0);
-  const order = freshOrder?.id === slot.order.id ? freshOrder : slot.order;
+  const order = freshOrder?.id === initialOrder.id ? freshOrder : initialOrder;
   const priority = PRIORITY_CONFIG[order.priority];
   const items = order.items || [];
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -57,14 +58,14 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
   useEffect(() => {
     let active = true;
     if (!hasCachedItems) setLoadState('loading');
-    fetchOrderDetails(slot.order.id).then(data => {
+    fetchOrderDetails(initialOrder.id).then(data => {
       if (active) { setFreshOrder(data); setLoadState('ready'); }
     }).catch(error => {
       console.error('Erro ao carregar detalhes da OS', error);
       if (active && !hasCachedItems) setLoadState('error');
     });
     return () => { active = false; };
-  }, [slot.order.id, hasCachedItems, attempt]);
+  }, [initialOrder.id, hasCachedItems, attempt]);
 
   return (
     <dialog ref={dialog} aria-labelledby="agenda-order-title" className="agenda-order-dialog"
@@ -93,9 +94,9 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ slot, vehicle, 
           <div className="agenda-os-summary">
           <section className="agenda-os-schedule" aria-label="Agendamento">
             <CalendarClock size={22} />
-            <div><span className="agenda-os-label">{slot.isSpillover ? 'Continuação do agendamento' : 'Agendamento'}</span>
-              <strong>{formatAgendaDate(slot.date)}</strong>
-              <b className="agenda-os-time">{formatAgendaTimeRange(slot.startMin, slot.duration)}</b>
+            <div><span className="agenda-os-label">{slot?.isSpillover ? 'Continuação do agendamento' : 'Agendamento'}</span>
+              <strong>{slot ? formatAgendaDate(slot.date) : 'Sem agendamento disponível'}</strong>
+              {slot && <b className="agenda-os-time">{formatAgendaTimeRange(slot.startMin, slot.duration)}</b>}
             </div>
             {order.estimatedDuration != null && <div className="agenda-os-duration"><Clock3 size={16} />
               <strong>{formatAgendaDuration(order.estimatedDuration)}</strong><span>Tempo previsto</span></div>}

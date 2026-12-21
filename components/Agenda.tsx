@@ -544,7 +544,7 @@ const Agenda: React.FC = () => {
         </div>
       </div>
 
-      {viewOnlySlot && <AgendaOrderDetails slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)}
+      {viewOnlySlot && <AgendaOrderDetails order={viewOnlySlot.order} slot={viewOnlySlot} {...slotDetails(viewOnlySlot)} onDismiss={() => setViewOnlySlot(null)}
         onOpenOrder={() => { setMobileOrderId(viewOnlySlot.order.id); setViewOnlySlot(null); }} />}
       {mobileOrderId && orders.find(order => order.id === mobileOrderId) && <OSDetailsModal
         order={orders.find(order => order.id === mobileOrderId)!} onClose={() => setMobileOrderId(null)} />}

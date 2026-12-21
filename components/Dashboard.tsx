@@ -2,8 +2,10 @@ import React, { useContext, useState } from 'react';
 import { WorkshopContext } from '../App';
 import { OSStatus, WorkshopOrder, Priority } from '../types';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
-import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Columns3, List, FileDown } from 'lucide-react';
+import { Plus, Search, MoreHorizontal, Clock, CalendarClock, User as UserIcon, ArrowUp, ArrowDown, ListOrdered, Columns3, List, FileDown, Eye } from 'lucide-react';
 import OSDetailsModal from './OSDetailsModal';
+import AgendaOrderDetails from './AgendaOrderDetails';
+import { scheduleSegments } from '../utils/mechanicScheduling';
 import NewOSModal from './NewOSModal';
 import ProductionOrderList from './ProductionOrderList';
 import { formatProductionDate, getStageDate, matchesProductionStatus, moveProductionOrder, normalizeProductionText, productionWeekday, sortProductionOrders, type ProductionSort } from '../utils/productionPanel';
@@ -15,6 +17,7 @@ import { useMobileLayout } from '../hooks/useMobileLayout';
 const Dashboard: React.FC = () => {
   const context = useContext(WorkshopContext);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [previewOrderId, setPreviewOrderId] = useState<string | null>(null);
   const [isNewOSModalOpen, setIsNewOSModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [mechanicFilter, setMechanicFilter] = useState<string>('all');
@@ -142,6 +145,17 @@ const Dashboard: React.FC = () => {
   };
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId);
+  const previewOrder = orders.find(o => o.id === previewOrderId);
+  const previewVehicle = previewOrder && vehicles.find(v => v.id === previewOrder.vehicleId);
+  const previewClient = previewVehicle && clients.find(c => c.id === previewVehicle.clientId);
+  const previewMechanic = previewOrder && mechanics.find(m => m.id === previewOrder.mechanicId);
+  const previewSlot = (() => {
+    if (!previewOrder?.scheduledDate) return undefined;
+    try {
+      const segment = scheduleSegments(previewOrder.scheduledDate, previewOrder.estimatedDuration, settings?.horario_funcionamento, false)[0];
+      return segment ? { order: previewOrder, ...segment } : undefined;
+    } catch { return undefined; }
+  })();
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden p-4 lg:p-6 gap-4 transition-colors duration-300">
@@ -333,6 +347,11 @@ const Dashboard: React.FC = () => {
                               <span>{mechanics.find(m => m.id === order.mechanicId)?.name || 'Mecânico'}</span>
                             </div>
                           ) : null}
+                          <button type="button" aria-label={`Visualizar OS #${order.id}`} title="Visualizar OS"
+                            onClick={event => { event.stopPropagation(); setPreviewOrderId(order.id); }}
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900">
+                            <Eye size={17} aria-hidden="true" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -343,6 +362,11 @@ const Dashboard: React.FC = () => {
           })}
         </div>
       </div>}
+
+      {previewOrder && <AgendaOrderDetails order={previewOrder} slot={previewSlot}
+        vehicle={previewVehicle || undefined} client={previewClient || undefined} mechanic={previewMechanic || undefined}
+        onDismiss={() => setPreviewOrderId(null)}
+        onOpenOrder={() => { setPreviewOrderId(null); setSelectedOrderId(previewOrder.id); }} />}
 
       {selectedOrder && (
         <OSDetailsModal
