@@ -52,7 +52,7 @@ export const mapOrderFromDB = (o: any, items: any[] = [], checklist: any[] = [])
     priority: o.prioridade as Priority,
     category: o.categoria as VehicleCategory,
     km: o.quilometragem,
-    fuelLevel: o.nivel_combustivel,
+    fuelLevel: o.nivel_combustivel ?? undefined,
     reportedFault: o.defeito_relatado,
     diagnosis: o.diagnostico || undefined,
     mechanicId: o.id_mecanico || undefined,

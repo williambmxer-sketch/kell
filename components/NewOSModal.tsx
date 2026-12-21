@@ -341,7 +341,6 @@ const NewOSModal: React.FC<NewOSModalProps> = ({ onClose }) => {
         priority,
         category: finalCategory,
         km: 0,
-        fuelLevel: 50,
         reportedFault: fault,
         items: [],
         estimatedDuration,

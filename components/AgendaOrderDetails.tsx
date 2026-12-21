@@ -45,7 +45,6 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ order: initialO
     vehicle?.color?.trim() ? ['Cor', vehicle.color] : null,
     vehicle?.transmission?.trim() && vehicle.transmission !== 'N/A' ? ['Câmbio', vehicle.transmission] : null,
     order.km != null ? ['Quilometragem', `${order.km.toLocaleString('pt-BR')} km`] : null,
-    order.fuelLevel != null ? ['Combustível', `${order.fuelLevel}%`] : null
   ].filter((entry): entry is string[] => entry !== null);
 
   useEffect(() => {

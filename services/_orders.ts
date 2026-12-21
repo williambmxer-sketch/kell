@@ -102,7 +102,7 @@ export const createOrder = async (order: WorkshopOrder): Promise<WorkshopOrder> 
         prioridade: order.priority,
         categoria: order.category,
         quilometragem: order.km,
-        nivel_combustivel: order.fuelLevel,
+        nivel_combustivel: order.fuelLevel ?? null,
         defeito_relatado: order.reportedFault,
         data_agendamento: order.scheduledDate || null,
         duracao_estimada: order.estimatedDuration,
