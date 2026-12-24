@@ -1070,6 +1070,40 @@ html.dark .order-classification [data-category="PRIVATE"] { --classification-bg:
 .order-diagnosis-fields > .order-diagnosis-entry { order: 1; }
 .order-diagnosis-fields > .order-diagnosis-history { order: 2; min-height: 90px; }
 .order-diagnosis-fields > :first-child { order: 0; }
+.production-column-heading {
+  --kanban-fill: #b5cce1;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  flex-shrink: 0; padding: .9rem 1rem .8rem; border-radius: 1rem 1rem 0 0;
+  background: var(--kanban-fill);
+  color: #292b2e;
+}
+.production-column { border: 0; }
+.production-column-heading[data-status="BUDGET"] { --kanban-fill: #e6bd78; --kanban-dark-fill: #72552e; }
+.production-column-heading[data-status="APPROVAL"] { --kanban-fill: #c8b5e3; --kanban-dark-fill: #584475; }
+.production-column-heading[data-status="SCHEDULED"] { --kanban-fill: #a9cee6; --kanban-dark-fill: #315b75; }
+.production-column-heading[data-status="EXECUTION"] { --kanban-fill: #e9ae89; --kanban-dark-fill: #78462e; }
+.production-column-heading[data-status="FINISHED"] { --kanban-fill: #a4cfb9; --kanban-dark-fill: #315f4d; }
+.production-column-heading > .flex { min-width: 0; }
+.production-column-heading h3 {
+  font-size: .85rem; font-weight: 650; line-height: 1.3; letter-spacing: normal;
+}
+.production-status-count {
+  flex-shrink: 0; padding: .12rem .45rem; border-radius: .35rem;
+  background: #00000012; color: inherit; font-size: .72rem; font-weight: 650;
+}
+.production-column-menu {
+  display: grid; place-items: center; padding: .35rem; border-radius: .5rem; color: inherit;
+}
+.production-column-menu:hover { background: #00000012; }
+.production-column-menu:focus-visible { outline: 2px solid currentColor; }
+html.dark .production-column-heading {
+  background: var(--kanban-dark-fill, #394e64); color: #f2f2f2;
+}
+html.dark .production-status-count {
+  background: #ffffff1c; color: inherit;
+}
+html.dark .production-column-menu:hover { background: #ffffff1c; }
+
 .catalog-file-tabs {
   --catalog-panel: #fff;
   --catalog-tab-line: #a8b0bb;

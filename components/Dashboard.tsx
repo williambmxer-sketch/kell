@@ -225,23 +225,23 @@ const Dashboard: React.FC = () => {
             return (
               <div
                 key={status}
-                className={`flex-1 min-w-[245px] ${statusFilter !== 'all' ? 'max-w-[360px]' : ''} flex flex-col h-full rounded-2xl border transition-colors duration-300 ${isFinished
-                  ? 'bg-slate-200 dark:bg-dark-root border-slate-300 dark:border-dark-border'
-                  : 'bg-slate-100 dark:bg-dark-primary border-slate-200 dark:border-dark-border'
+                className={`production-column flex-1 min-w-[245px] ${statusFilter !== 'all' ? 'max-w-[360px]' : ''} flex flex-col h-full rounded-xl transition-colors duration-300 ${isFinished
+                  ? 'bg-slate-200 dark:bg-dark-root'
+                  : 'bg-slate-100 dark:bg-dark-primary'
                   }`}
               >
-                <div className="p-4 border-b border-slate-200 dark:border-dark-border flex items-center justify-between bg-slate-50 dark:bg-dark-primary rounded-t-2xl transition-colors">
+                <div className="production-column-heading" data-status={status}>
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-400 dark:bg-dark-muted"></div>
-                    <h3 className="font-black text-slate-700 dark:text-dark-secondary text-[10px] uppercase tracking-widest">{STATUS_CONFIG[status].label}</h3>
-                    <span className="bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border text-slate-600 dark:text-dark-secondary text-[10px] px-2 py-0.5 rounded-full font-black shadow-sm transition-colors">
+                    <h3>{STATUS_CONFIG[status].label}</h3>
+                    <span className="production-status-count">
                       {getOrdersInStatus(status).length}
                     </span>
                   </div>
                   <div className="relative">
                     <button
+                      type="button" aria-label={`Ordenar coluna ${STATUS_CONFIG[status].label}`}
                       onClick={() => setOpenSortMenu(openSortMenu === status ? null : status)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-dark-secondary p-1 hover:bg-slate-200 dark:hover:bg-dark-elevated rounded-lg transition-all"
+                      className="production-column-menu"
                     >
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
