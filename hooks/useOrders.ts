@@ -136,6 +136,10 @@ export function useOrders() {
             console.error('Failed to cancel order', err);
             const error = err as { code?: string; message?: string };
             if (error.code === '23514' && error.message?.includes('Estorne o financeiro')) return 'finance' as const;
+            if (error.code === '23514' && error.message?.includes('ordens_servico_status_check')) {
+                toast.error('O banco ainda não aceita o status Cancelada. Aplique a migration de atualização de status.');
+                return false;
+            }
             toast.error(error.message || 'Erro ao cancelar OS.');
             return false;
         }

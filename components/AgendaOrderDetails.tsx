@@ -76,7 +76,7 @@ const AgendaOrderDetails: React.FC<AgendaOrderDetailsProps> = ({ order: initialO
             <span className="agenda-os-document-label">Ordem de serviço</span>
             <div className="agenda-os-badges">
               <span className="agenda-os-number">OS #{order.id}</span>
-              <span className="agenda-os-status">{STATUS_CONFIG[order.status].label}</span>
+              <span className="agenda-os-status" data-status={order.status}>{STATUS_CONFIG[order.status].label}</span>
               <span className={`agenda-os-priority ${priority.bg} ${priority.color} ${priority.border}`}>{priority.label}</span>
             </div>
             <h2 id="agenda-order-title">{vehicleName}</h2>

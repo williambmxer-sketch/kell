@@ -218,7 +218,7 @@ const Dashboard: React.FC = () => {
         </button>
       </div>}
       {effectiveView === 'list' ? <ProductionOrderList orders={listOrders} vehicles={vehicles} clients={clients} mechanics={mechanics}
-        manual={sort === 'manual'} onOpen={setSelectedOrderId} onMove={moveOrder} /> :
+        manual={sort === 'manual'} onOpen={setSelectedOrderId} onPreview={setPreviewOrderId} onMove={moveOrder} /> :
       <div className="flex-1 overflow-x-auto overflow-y-hidden pb-4 custom-scrollbar">
         <div className="flex gap-4 h-full w-full">
           {columns.filter(status => matchesProductionStatus(status, statusFilter)).map((status) => {

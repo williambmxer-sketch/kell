@@ -1315,6 +1315,8 @@ html.dark .agenda-order-dialog { background: #2b2b2b; color: #ededed; border-col
 .agenda-os-badges span { border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; }
 .agenda-os-number { background: #e0edff; color: #1e4d89; }
 .agenda-os-status { background: rgb(148 163 184 / .17); }
+.agenda-os-status[data-status="CANCELLED"] { background: #fce5e7; color: #a52732; border: 1px solid #efb5bb; }
+html.dark .agenda-os-status[data-status="CANCELLED"] { background: #54292e; color: #ffb0b6; border-color: #81414a; }
 .agenda-os-priority { border: 1px solid; }
 .agenda-os-header h2 { font-size: clamp(20px, 3vw, 27px); line-height: 1.2; font-weight: 750; margin: 9px 0 3px; overflow-wrap: anywhere; }
 .agenda-os-header p, .agenda-os-label, .agenda-os-duration span, .agenda-os-empty, .agenda-os-footer > span, .agenda-os-item small, .agenda-os-checklist small { color: #64748b; font-size: 12px; }
