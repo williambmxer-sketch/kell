@@ -57,7 +57,8 @@ const Dashboard: React.FC = () => {
     [OSStatus.APPROVAL]: 'createdAt',
     [OSStatus.SCHEDULED]: 'createdAt',
     [OSStatus.EXECUTION]: 'createdAt',
-    [OSStatus.FINISHED]: 'createdAt'
+    [OSStatus.FINISHED]: 'createdAt',
+    [OSStatus.CANCELLED]: 'createdAt'
   });
 
   if (!context) return null;
@@ -179,8 +180,8 @@ const Dashboard: React.FC = () => {
         <select aria-label="Filtrar por status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as OSStatus | 'all')}
           className="production-toolbar-control production-status">
           <option value="all">{mobile ? 'Status ativos' : 'Todos os status ativos'}</option>
-          <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
-          <optgroup label="Encerradas"><option value={OSStatus.FINISHED}>{STATUS_CONFIG[OSStatus.FINISHED].label}</option></optgroup>
+          <optgroup label="Em andamento">{columns.filter(status => status !== OSStatus.FINISHED && status !== OSStatus.CANCELLED).map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
+          <optgroup label="Encerradas">{[OSStatus.FINISHED, OSStatus.CANCELLED].map(status => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</optgroup>
         </select>
         <div className={`production-toolbar-control production-dates ${mobile ? 'production-dates-mobile' : ''}`} title="Período aplicado às OS finalizadas">
           {mobile && <span className="production-date-label">Período de finalizadas</span>}
@@ -288,14 +289,15 @@ const Dashboard: React.FC = () => {
                     const client = vehicle ? clients.find(c => c.id === vehicle.clientId) : null;
                     const priorityInfo = PRIORITY_CONFIG[order.priority];
                     const stageLabel = status === OSStatus.BUDGET ? 'Entrada' : status === OSStatus.APPROVAL ? 'Orçamento enviado' :
-                      status === OSStatus.SCHEDULED ? 'Montagem' : status === OSStatus.EXECUTION ? 'Em execução' : 'Finalizado';
+                      status === OSStatus.SCHEDULED ? 'Montagem' : status === OSStatus.EXECUTION ? 'Em execução' :
+                        status === OSStatus.CANCELLED ? 'Cancelada' : 'Finalizado';
                     const stageDate = status === OSStatus.BUDGET ? order.createdAt : status === OSStatus.SCHEDULED ? order.scheduledDate : stageDateFor(order, status);
 
                     return (
                       <div
                         key={order.id}
                         onClick={() => setSelectedOrderId(order.id)}
-                        className="bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border p-4 rounded-2xl border shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all cursor-pointer group"
+                        className={`${status === OSStatus.CANCELLED ? 'bg-red-50 border-red-200 dark:bg-red-950/25 dark:border-red-800' : 'bg-white dark:bg-dark-card border-slate-200 dark:border-dark-border hover:border-indigo-300 dark:hover:border-indigo-500/50'} p-4 rounded-2xl border shadow-sm hover:shadow-md transition-all cursor-pointer group`}
                       >
                         <div className="flex justify-between items-center gap-2 mb-2">
                           <div className="flex items-center gap-2">

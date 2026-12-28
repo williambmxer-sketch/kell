@@ -169,7 +169,11 @@ const Agenda: React.FC = () => {
   const processOrdersForView = useMemo(() => {
     const segments: AgendaSlot[] = [];
     orders.forEach(order => {
-      if (!order.scheduledDate || ![OSStatus.SCHEDULED, OSStatus.EXECUTION, OSStatus.FINISHED].includes(order.status)) return;
+      if (!order.scheduledDate) return;
+      const historicalCancellation = order.status === OSStatus.CANCELLED &&
+        Number.isFinite(Date.parse(order.scheduledDate)) &&
+        workshopDateTime(new Date(order.scheduledDate)).date < workshopDateTime(new Date()).date;
+      if (!historicalCancellation && ![OSStatus.SCHEDULED, OSStatus.EXECUTION, OSStatus.FINISHED].includes(order.status)) return;
       try {
         scheduleSegments(order.scheduledDate, order.estimatedDuration, settings?.horario_funcionamento, false)
           .forEach(segment => segments.push({ order, ...segment }));

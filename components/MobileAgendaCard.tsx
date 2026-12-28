@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import { CalendarDays, ChevronDown, Clock, Eye, UserRound, Wrench } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_CONFIG } from '../constants';
-import type { Client, Mechanic, Vehicle } from '../types';
+import { OSStatus, type Client, type Mechanic, type Vehicle } from '../types';
 import { agendaEventColorStyle, formatAgendaDate, formatAgendaDuration, formatAgendaTimeRange, type AgendaSlot } from '../utils/agendaPresentation';
 import './MobileAgendaCard.css';
 
@@ -11,7 +11,8 @@ export default function MobileAgendaCard({ slot, vehicle, client, mechanic, onOp
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const vehicleName = [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Veículo não informado';
-  return <article className="mobile-schedule-card" style={agendaEventColorStyle(mechanic?.color)}>
+  return <article className="mobile-schedule-card" data-status={slot.order.status}
+    style={slot.order.status === OSStatus.CANCELLED ? undefined : agendaEventColorStyle(mechanic?.color)}>
     <button type="button" className="mobile-schedule-summary" aria-expanded={expanded} aria-controls={detailsId}
       onClick={() => setExpanded(value => !value)}>
       <span className="mobile-schedule-reference">
@@ -26,6 +27,7 @@ export default function MobileAgendaCard({ slot, vehicle, client, mechanic, onOp
         <ChevronDown className="mobile-schedule-chevron" size={20} aria-hidden="true" />
       </span>
       <span className="mobile-schedule-mechanic"><Wrench size={14} aria-hidden="true" />{mechanic?.name || 'Sem mecânico'}</span>
+      {slot.order.status === OSStatus.CANCELLED && <span className="text-xs font-semibold text-red-600 dark:text-red-300">Cancelada</span>}
     </button>
     <div id={detailsId} className="mobile-schedule-expansion" data-expanded={expanded} inert={!expanded} aria-hidden={!expanded}>
       <div className="mobile-schedule-expansion-inner">

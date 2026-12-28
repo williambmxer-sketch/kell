@@ -5,7 +5,7 @@ import {
     fetchOrders as fetchOrdersService,
     createOrder as createOrderService,
     updateOrder as updateOrderService,
-    deleteOrder as deleteOrderService,
+    cancelOrder as cancelOrderService,
     fetchHistory as fetchHistoryService,
     addHistory as addHistoryService
 } from '../services/supabase';
@@ -122,16 +122,22 @@ export function useOrders() {
         }
     };
 
-    const deleteOrder = async (id: string) => {
-        const backup = orders;
-        setOrders(prev => prev.filter(o => o.id !== id));
+    const cancelOrder = async (id: string) => {
         try {
-            await deleteOrderService(id);
-            toast.success('OS excluída com sucesso.');
+            const result = await cancelOrderService(id);
+            setOrders(prev => prev.map(o => o.id === id ? {
+                ...o, status: OSStatus.CANCELLED, scheduledDate: result.scheduledDate || undefined,
+                mechanicId: result.mechanicId || undefined, updatedAt: result.updatedAt
+            } : o));
+            try { setHistory(await fetchHistoryService()); } catch (error) { console.error('Erro ao atualizar histórico', error); }
+            toast.success('OS cancelada. Histórico preservado.');
+            return true;
         } catch (err) {
-            console.error('Failed to delete order', err);
-            setOrders(backup);
-            toast.error('Erro ao excluir OS.');
+            console.error('Failed to cancel order', err);
+            const error = err as { code?: string; message?: string };
+            if (error.code === '23514' && error.message?.includes('Estorne o financeiro')) return 'finance' as const;
+            toast.error(error.message || 'Erro ao cancelar OS.');
+            return false;
         }
     };
 
@@ -143,6 +149,6 @@ export function useOrders() {
         updateOrderStatus,
         updateOrder,
         addNewOrder,
-        deleteOrder
+        cancelOrder
     };
 }

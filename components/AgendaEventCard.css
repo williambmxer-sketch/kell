@@ -24,6 +24,11 @@
   --agenda-status-text: #175b46;
   --agenda-status-background: #dceee3;
 }
+.agenda-event-card[data-status="CANCELLED"] {
+  --agenda-card-tint: #c94b4b;
+  --agenda-status-text: #a12626;
+  --agenda-status-background: #f9dede;
+}
 
 html.dark .agenda-event-card {
   --agenda-card-base: #292929;
@@ -43,6 +48,11 @@ html.dark .agenda-event-card[data-status="EXECUTION"] {
 html.dark .agenda-event-card[data-status="FINISHED"] {
   --agenda-status-text: #a2e6c3;
   --agenda-status-background: #243d32;
+}
+html.dark .agenda-event-card[data-status="CANCELLED"] {
+  --agenda-card-tint: #d76363;
+  --agenda-status-text: #ffb5b5;
+  --agenda-status-background: #532727;
 }
 
 .agenda-event-card[data-continuation] { border-style: dashed; }

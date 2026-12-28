@@ -9,6 +9,7 @@ import './AgendaTimelineCard.css';
 const TIMELINE_STATUS_LABELS: Partial<Record<OSStatus, string>> = {
   [OSStatus.EXECUTION]: 'Em execução',
   [OSStatus.FINISHED]: 'Finalizado',
+  [OSStatus.CANCELLED]: 'Cancelada',
 };
 
 interface AgendaTimelineCardProps {
@@ -50,7 +51,7 @@ const AgendaTimelineCard: React.FC<AgendaTimelineCardProps> = ({ slot, vehicle, 
     <button type="button" className="agenda-timeline-event" style={position} aria-label={description} aria-haspopup="dialog"
       onClick={() => onOpen(slot)} onMouseEnter={updateHover} onMouseMove={updateHover} onMouseLeave={() => onHover(null)}>
       <span className="agenda-event-card agenda-timeline-card" data-status={order.status} data-compact={compact || undefined}
-        style={agendaEventColorStyle(mechanic?.color)}
+        style={order.status === OSStatus.CANCELLED ? undefined : agendaEventColorStyle(mechanic?.color)}
         data-continuation={slot.isSpillover || undefined}>
         <span className="agenda-timeline-card-reference">
           <span className="agenda-event-number agenda-timeline-card-number"><span className="agenda-timeline-os-prefix">OS </span>#{order.id}</span>

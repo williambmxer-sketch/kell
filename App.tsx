@@ -75,7 +75,8 @@ export const WorkshopContext = React.createContext<{
   addPaymentMethod: ReturnType<typeof useFinance>['addPaymentMethod'];
   deletePaymentMethod: ReturnType<typeof useFinance>['deletePaymentMethod'];
   togglePaymentMethod: ReturnType<typeof useFinance>['togglePaymentMethod'];
-  deleteOrder: ReturnType<typeof useOrders>['deleteOrder'];
+  cancelOrder: ReturnType<typeof useOrders>['cancelOrder'];
+  reverseOrderFinance: ReturnType<typeof useFinance>['reverseOrderFinance'];
 } | null>(null);
 
 const WorkshopApp: React.FC = () => {
@@ -166,7 +167,8 @@ const WorkshopApp: React.FC = () => {
     updateInventoryItem: inventoryHook.updateInventoryItem,
     deleteInventoryItem: inventoryHook.deleteInventoryItem,
     addNewOrder: ordersHook.addNewOrder,
-    deleteOrder: ordersHook.deleteOrder,
+    cancelOrder: ordersHook.cancelOrder,
+    reverseOrderFinance: financeHook.reverseOrderFinance,
     addTransaction: financeHook.addTransaction,
     deleteTransaction: financeHook.deleteTransaction,
     addMechanic: mechanicsHook.addMechanic,

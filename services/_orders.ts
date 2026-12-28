@@ -1,4 +1,5 @@
 import { tenantFrom } from './_tenant';
+import { requireTenantId } from './_tenantContext';
 import { WorkshopOrder, OrderItem, OrderHistory, OrderDocument } from '../types';
 import { supabase, getNextId, mathRandomString } from './_client';
 import { mapOrderFromDB, mapHistoryFromDB } from './_mappers';
@@ -161,13 +162,11 @@ export const updateOrder = async (orderId: string, updates: Partial<WorkshopOrde
     }
 };
 
-export const deleteOrder = async (id: string) => {
-    await tenantFrom('itens_ordem').delete().eq('id_ordem', id);
-    await tenantFrom('itens_checklist').delete().eq('id_ordem', id);
-    await tenantFrom('historico_ordem').delete().eq('id_ordem', id);
-    await tenantFrom('order_documents').delete().eq('order_id', id);
-    const { error } = await tenantFrom('ordens_servico').delete().eq('id', id);
+export const cancelOrder = async (id: string): Promise<{ scheduledDate: string | null; mechanicId: string | null; updatedAt: string }> => {
+    const { data, error } = await supabase.rpc('cancel_workshop_order', { p_tenant_id: requireTenantId(), p_order_id: id });
     if (error) throw error;
+    if (!data) throw new Error('O cancelamento não retornou a OS.');
+    return data;
 };
 
 export const addOrderItem = async (orderId: string, item: OrderItem): Promise<OrderItem> => {

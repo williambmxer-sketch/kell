@@ -4,7 +4,8 @@ export enum OSStatus {
   APPROVAL = 'APPROVAL',
   SCHEDULED = 'SCHEDULED',
   EXECUTION = 'EXECUTION',
-  FINISHED = 'FINISHED'
+  FINISHED = 'FINISHED',
+  CANCELLED = 'CANCELLED'
 }
 
 export enum Priority {

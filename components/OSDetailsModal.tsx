@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import ReactDOM from 'react-dom';
 import { WorkshopContext } from '../App';
 import { WorkshopOrder, OSStatus, Priority, VehicleCategory, ChecklistItem, OrderItem, OrderDocument } from '../types';
-import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ChevronLeft, ChevronRight, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft } from 'lucide-react';
+import { X, ArrowRight, Activity, Wrench, Package, History, CarFront, Briefcase, UserCheck, UserRound, Phone, Sparkles, FileText, Printer, Share2, Save, CheckCircle2, Calendar, ChevronLeft, ChevronRight, ListChecks, Plus, Trash2, Clock, AlertCircle, Upload, File as FileIcon, Image as ImageIcon, Eye, Undo2, Download, CreditCard, FileSignature, AlignLeft, Ban } from 'lucide-react';
 import { uploadDocument as uploadDocService, deleteDocument as deleteDocService, addOrderItem as addOrderItemService, updateOrderItem as updateOrderItemService, deleteOrderItem as deleteOrderItemService, } from '../services/supabase';
 import { resolveStorageUrl } from '../services/supabase';
 import { STATUS_CONFIG, PRIORITY_CONFIG } from '../constants';
@@ -78,8 +78,8 @@ const PrintStyles = () => (
 
 const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, onClose }) => {
   const mobile = useMobileLayout();
-  const { orders, vehicles, clients, mechanics, settings, inventory, services, brands, gearboxes, updateOrder, addHistoryLog, updateOrderStatus, history, deleteOrder, paymentMethods, transactions, addTransaction, deleteTransaction } = useContext(WorkshopContext) || {
-    orders: [], vehicles: [], clients: [], mechanics: [], settings: null, inventory: [], services: [], brands: [], gearboxes: [], updateOrder: async () => { }, addHistoryLog: async () => { }, updateOrderStatus: async () => { }, history: [], deleteOrder: async () => { }, paymentMethods: [], transactions: [], addTransaction: async () => { }, deleteTransaction: async () => { }
+  const { orders, vehicles, clients, mechanics, settings, inventory, services, brands, gearboxes, updateOrder, addHistoryLog, updateOrderStatus, history, cancelOrder, paymentMethods, transactions, addTransaction, reverseOrderFinance } = useContext(WorkshopContext) || {
+    orders: [], vehicles: [], clients: [], mechanics: [], settings: null, inventory: [], services: [], brands: [], gearboxes: [], updateOrder: async () => false, addHistoryLog: async () => { }, updateOrderStatus: async () => false, history: [], cancelOrder: async () => false, paymentMethods: [], transactions: [], addTransaction: async () => { }, reverseOrderFinance: async () => 0
   };
   const [activeTab, setActiveTab] = useState<OrderTab>('details');
   const [localDiagnosis, setLocalDiagnosis] = useState(initialOrder.diagnosis || '');
@@ -288,7 +288,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   const [newObservation, setNewObservation] = useState('');
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [revertModal, setRevertModal] = useState<{ isOpen: boolean; targetStatus: OSStatus; label: string; message: string } | null>(null);
-  const [showDeleteModal, setShowDeleteModal] = useState<{ isOpen: boolean; title: string; message: string; warnings: string[] } | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState<'cancel' | 'blocked' | 'reverse' | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [alertModal, setAlertModal] = useState<{ isOpen: boolean; title: string; message: string; type: 'error' | 'warning' } | null>(null);
   const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void; confirmLabel?: string } | null>(null);
   const [showBudgetSentModal, setShowBudgetSentModal] = useState(false);
@@ -390,7 +391,8 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   }, [mobile, showScheduling, tempMechanicId, durationValid, timeSlots, slotStatus, tempDate, plannedDuration, settings, orders, order.id]);
   // End of SlotStatus logic
 
-  const isFinished = order.status === OSStatus.FINISHED;
+  const isFinished = order.status === OSStatus.FINISHED || order.status === OSStatus.CANCELLED;
+  const linkedTransactions = transactions.filter(t => t.orderId === order.id);
 
 
 
@@ -430,34 +432,32 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
     if (order.status === OSStatus.SCHEDULED && prevStatus === OSStatus.APPROVAL) {
       message = "Deseja voltar para aprovação do cliente e excluir o agendamento?";
     }
+    if (order.status === OSStatus.FINISHED) {
+      message = `Deseja voltar para ${prevLabel}? Os lançamentos financeiros vinculados, se houver, serão estornados e excluídos.`;
+    }
 
     setRevertModal({ isOpen: true, targetStatus: prevStatus, label: prevLabel, message });
   };
 
-  const confirmRevert = () => {
+  const confirmRevert = async () => {
     if (!revertModal) return;
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      if (order.status === OSStatus.FINISHED) await reverseOrderFinance(order.id);
+      if (!await updateOrderStatus(order.id, revertModal.targetStatus)) return;
 
-    // Financial Integration: Remove Transaction if reverting from FINISHED
-    if (order.status === OSStatus.FINISHED) {
-      const transaction = transactions.find(t => t.orderId === order.id);
-      if (transaction) {
-        deleteTransaction(transaction.id);
-        addHistoryLog(order.id, 'FINANCEIRO', `Estorno: Removeu receita de R$ ${transaction.amount.toFixed(2)}`);
+      if (order.status === OSStatus.SCHEDULED) {
+        await updateOrder(order.id, { scheduledDate: null, mechanicId: null } as any);
       }
-    }
 
-    // Perform status update
-    updateOrderStatus(order.id, revertModal.targetStatus);
-
-    // Clear scheduling data if reverting from SCHEDULED
-    if (order.status === OSStatus.SCHEDULED) {
-      // Use null to explicitly clear the fields in the database
-      updateOrder(order.id, { scheduledDate: null, mechanicId: null } as any);
-    }
-
-    addHistoryLog(order.id, 'ESTORNO', `Estornou para ${revertModal.label}`);
-    setRevertModal(null);
-    onClose();
+      await addHistoryLog(order.id, 'ESTORNO', `Estornou para ${revertModal.label}`);
+      setRevertModal(null);
+      onClose();
+    } catch (error) {
+      console.error(error);
+      toast.error('Não foi possível estornar o financeiro.');
+    } finally { setCancelBusy(false); }
   };
 
   const handleAdvance = () => {
@@ -522,11 +522,29 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
   };
 
   const requestDelete = () => {
-    const warnings = [];
-    if (order.items?.length) warnings.push(`Possui ${order.items.length} itens no orçamento.`);
-    if (order.status === OSStatus.SCHEDULED || order.status === OSStatus.EXECUTION) warnings.push('Possui agendamento ativo.');
-    if (orderHistory.some(h => h.action === 'APPROVAL')) warnings.push('Cliente já havia aprovado.');
-    setShowDeleteModal({ isOpen: true, title: 'Excluir Ordem de Serviço?', message: 'Esta ação é irreversível e excluirá todos os dados atrelados.', warnings });
+    if (order.status === OSStatus.CANCELLED) return;
+    setShowDeleteModal(linkedTransactions.length ? 'blocked' : 'cancel');
+  };
+  const confirmCancellation = async () => {
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      const result = await cancelOrder(order.id);
+      if (result === 'finance') setShowDeleteModal('blocked');
+      else if (result) { setShowDeleteModal(null); onClose(); }
+    } finally { setCancelBusy(false); }
+  };
+  const confirmFinanceReversal = async () => {
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    try {
+      await reverseOrderFinance(order.id);
+      toast.success('Financeiro estornado. A OS pode ser cancelada.');
+      setShowDeleteModal('cancel');
+    } catch (error) {
+      console.error(error);
+      toast.error('Não foi possível estornar o financeiro.');
+    } finally { setCancelBusy(false); }
   };
   const requestShare = () => {
     if (!order.items?.length) {
@@ -1668,20 +1686,9 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
           </footer>}
           {!mobile && !showScheduling && <footer className="order-actions-footer px-6 py-4 border-t border-slate-100 dark:border-dark-border flex justify-between items-center bg-slate-50/30 dark:bg-dark-card/50 shrink-0 no-print transition-colors">
             <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => {
-                const warnings = [];
-                if (order.items?.length > 0) warnings.push(`• Possui ${order.items.length} itens no orçamento.`);
-                if (order.status === OSStatus.SCHEDULED || order.status === OSStatus.EXECUTION) warnings.push(`• Possui agendamento ativo.`);
-                if (orderHistory.some(h => h.action === 'APPROVAL')) warnings.push(`• Cliente já havia aprovado.`);
-                if (order.status === OSStatus.FINISHED) warnings.push(`• A ordem já foi finalizada.`);
-
-                setShowDeleteModal({
-                  isOpen: true,
-                  title: "Excluir Ordem de Serviço?",
-                  message: "Esta ação é irreversível e excluirá todos os dados atrelados.",
-                  warnings
-                });
-              }} disabled={isFinished} className={`p-2 text-slate-400 dark:text-dark-muted hover:text-slate-600 dark:hover:text-dark-secondary transition-all border border-transparent hover:border-slate-200 dark:hover:border-dark-border-strong hover:bg-slate-50 dark:hover:bg-dark-elevated/50 rounded-lg ${isFinished ? 'opacity-30 cursor-not-allowed' : ''}`} title="Excluir OS"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" onClick={requestDelete} disabled={order.status === OSStatus.CANCELLED}
+                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg disabled:opacity-30"
+                title="Cancelar OS" aria-label="Cancelar OS"><Ban className="w-4 h-4" /></button>
               <div className="h-4 w-px bg-slate-200 dark:bg-dark-elevated mx-1"></div>
               <button type="button" onClick={handleRevert} className="p-2 text-slate-400 dark:text-dark-muted hover:text-amber-600 dark:hover:text-amber-400 transition-all border border-transparent hover:border-amber-100 dark:hover:border-amber-900/30 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg" title="Estornar / Voltar"><Undo2 className="w-4 h-4" /></button>
             </div>
@@ -2068,48 +2075,49 @@ const OSDetailsModal: React.FC<OSDetailsModalProps> = ({ order: initialOrder, on
           </div>
         )
       }
-      {/* Modal de Exclusão de Ordem */}
+      {/* Cancelamento e estorno financeiro */}
       {
-        showDeleteModal && showDeleteModal.isOpen && (
+        showDeleteModal && (
           <div className="order-suboverlay fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl w-full max-w-sm flex flex-col overflow-hidden shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
               <div className="p-6 text-center space-y-4">
                 <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto text-red-600">
-                  <Trash2 className="w-6 h-6" />
+                  <Ban className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-lg font-black uppercase text-slate-900 leading-tight">{showDeleteModal.title}</h3>
-                  <p className="text-xs font-bold text-slate-400 uppercase">Cuidado, essa ação não tem volta!</p>
+                  <h3 className="text-lg font-bold text-slate-900 leading-tight">
+                    {showDeleteModal === 'cancel' ? 'Cancelar ordem de serviço?' : showDeleteModal === 'blocked' ? 'Financeiro vinculado' : 'Confirmar estorno financeiro?'}
+                  </h3>
+                  <p className="text-sm text-slate-600">
+                    {showDeleteModal === 'cancel' ? 'A OS ficará registrada como Cancelada, com seus itens e histórico.' :
+                      showDeleteModal === 'blocked' ? 'Esta OS possui lançamentos financeiros. Estorne o financeiro antes de cancelar.' :
+                        'Os lançamentos financeiros vinculados a esta OS serão excluídos. O estorno ficará registrado no histórico.'}
+                  </p>
                 </div>
-                {showDeleteModal.warnings.length > 0 && (
-                  <div className="bg-red-50 p-3 rounded-lg text-left">
-                    <p className="text-[10px] font-black text-red-800 uppercase mb-2">Atenção aos vínculos:</p>
-                    <ul className="space-y-1">
-                      {showDeleteModal.warnings.map((w, i) => (
-                        <li key={i} className="text-[10px] font-bold text-red-600">{w}</li>
-                      ))}
-                    </ul>
-                  </div>
+                {showDeleteModal === 'cancel' && order.scheduledDate && Number.isFinite(Date.parse(order.scheduledDate)) &&
+                  workshopDateTime(new Date(order.scheduledDate)).date >= workshopDateTime(new Date()).date && (
+                  <p className="rounded-lg bg-amber-50 p-3 text-left text-sm text-amber-800">
+                    O agendamento de hoje ou futuro será removido e a vaga ficará livre.
+                  </p>
                 )}
               </div>
 
               <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-3">
                 <button
-                  onClick={() => setShowDeleteModal(null)}
+                  disabled={cancelBusy} onClick={() => setShowDeleteModal(null)}
                   className="py-2.5 px-4 bg-white border border-slate-200 text-slate-500 rounded-xl font-black text-xs uppercase hover:bg-slate-100 transition-colors"
                 >
-                  Cancelar
+                  Voltar
                 </button>
                 <button
-                  onClick={() => {
-                    if (deleteOrder) deleteOrder(order.id);
-                    setShowDeleteModal(null);
-                    onClose();
+                  disabled={cancelBusy} onClick={() => {
+                    if (showDeleteModal === 'blocked') setShowDeleteModal('reverse');
+                    else if (showDeleteModal === 'reverse') void confirmFinanceReversal();
+                    else void confirmCancellation();
                   }}
                   className="py-2.5 px-4 bg-red-600 text-white rounded-xl font-black text-xs uppercase hover:bg-red-700 shadow-lg shadow-red-200 transition-all flex items-center justify-center gap-2"
                 >
-                  <Trash2 className="w-4 h-4" />
-                  Excluir
+                  {showDeleteModal === 'blocked' ? 'Estornar financeiro' : showDeleteModal === 'reverse' ? 'Confirmar estorno' : 'Cancelar OS'}
                 </button>
               </div>
             </div>

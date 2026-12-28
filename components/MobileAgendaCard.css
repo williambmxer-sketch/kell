@@ -9,6 +9,7 @@
   color: var(--schedule-ink);
   overflow: hidden;
 }
+.mobile-schedule-card[data-status="CANCELLED"] { --agenda-card-tint: #c94b4b; }
 html.dark .mobile-schedule-card {
   --schedule-base: #27292c;
   --schedule-ink: #f1f3f5;

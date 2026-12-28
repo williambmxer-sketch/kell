@@ -43,8 +43,8 @@ export function MobileOrderHeader({ order, vehicle, client, tab, scheduling, onT
       {!scheduling && <div className="mo-menu-anchor">
         <button type="button" className="mo-icon-button" aria-label="Ações da OS" aria-expanded={menu === 'actions'} onClick={() => setMenu(menu === 'actions' ? null : 'actions')}><MoreHorizontal size={22} /></button>
         {menu === 'actions' && <div className="mo-popover">
-          <button type="button" disabled={[OSStatus.BUDGET, OSStatus.RECEPTION].includes(order.status)} onClick={() => { setMenu(null); onRevert(); }}><Undo2 size={17} /> Estornar etapa</button>
-          <button type="button" className="mo-danger" disabled={order.status === OSStatus.FINISHED} onClick={() => { setMenu(null); onDelete(); }}><Trash2 size={17} /> Excluir OS</button>
+          <button type="button" disabled={[OSStatus.BUDGET, OSStatus.RECEPTION, OSStatus.CANCELLED].includes(order.status)} onClick={() => { setMenu(null); onRevert(); }}><Undo2 size={17} /> Estornar etapa</button>
+          <button type="button" className="mo-danger" disabled={order.status === OSStatus.CANCELLED} onClick={() => { setMenu(null); onDelete(); }}><Trash2 size={17} /> Cancelar OS</button>
         </div>}
       </div>}
     </div>

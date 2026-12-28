@@ -1,4 +1,5 @@
 import { tenantFrom } from './_tenant';
+import { requireTenantId } from './_tenantContext';
 import { Transaction, Brand, PaymentMethod } from '../types';
 import { supabase, getNextId, getUserId } from './_client';
 import { mapTransactionFromDB, mapBrandFromDB, mapPaymentMethodFromDB } from './_mappers';
@@ -31,6 +32,14 @@ export const createTransaction = async (transaction: Transaction): Promise<Trans
 export const deleteTransaction = async (id: string) => {
     const { error } = await tenantFrom('transacoes').delete().eq('id', id);
     if (error) throw error;
+};
+
+export const reverseOrderFinance = async (orderId: string): Promise<number> => {
+    const { data, error } = await supabase.rpc('reverse_order_finance', {
+        p_tenant_id: requireTenantId(), p_order_id: orderId
+    });
+    if (error) throw error;
+    return Number(data || 0);
 };
 
 // BRANDS

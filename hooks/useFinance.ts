@@ -5,6 +5,7 @@ import {
     fetchTransactions as fetchTransactionsService,
     createTransaction as createTransactionService,
     deleteTransaction as deleteTransactionService,
+    reverseOrderFinance as reverseOrderFinanceService,
     fetchPaymentMethods as fetchPaymentMethodsService,
     createPaymentMethod as createPaymentMethodService,
     deletePaymentMethod as deletePaymentMethodService,
@@ -49,6 +50,12 @@ export function useFinance() {
         }
     };
 
+    const reverseOrderFinance = async (orderId: string) => {
+        const count = await reverseOrderFinanceService(orderId);
+        setTransactions(prev => prev.filter(t => t.orderId !== orderId));
+        return count;
+    };
+
     // Payment Methods
     const addPaymentMethod = async (name: string) => {
         try {
@@ -74,7 +81,7 @@ export function useFinance() {
         transactions, setTransactions,
         paymentMethods, setPaymentMethods,
         load,
-        addTransaction, deleteTransaction,
+        addTransaction, deleteTransaction, reverseOrderFinance,
         addPaymentMethod, deletePaymentMethod, togglePaymentMethod
     };
 }

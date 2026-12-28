@@ -19,6 +19,10 @@ export const productionReportOrders = (orders: WorkshopOrder[], filter: OSStatus
   orders.filter(order => matchesProductionStatus(order.status, filter));
 
 export const getStageDate = (order: WorkshopOrder, history: OrderHistory[], status: OSStatus): string | null => {
+  if (status === OSStatus.CANCELLED) {
+    return history.filter(event => event.orderId === order.id && event.action === 'CANCELAMENTO' && timestamp(event.timestamp) !== null)
+      .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0]?.timestamp ?? null;
+  }
   const label = normalizeProductionText(STATUS_CONFIG[status].label);
   const code = normalizeProductionText(status);
   const events = history.filter(event => event.orderId === order.id && timestamp(event.timestamp) !== null &&

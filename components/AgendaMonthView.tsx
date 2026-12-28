@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { agendaEventColorStyle, type AgendaSlot, type AgendaSlotHover } from '../utils/agendaPresentation';
+import { OSStatus } from '../types';
 import { agendaMonthDays, agendaMinuteLabel, agendaMonthClosedColumns, agendaMonthColumns, agendaMonthWeekdays } from '../utils/agendaMonth';
 import './AgendaEventCard.css';
 
@@ -52,7 +53,7 @@ export default function AgendaMonthView({ date, slots, today, hours, describe, o
                 onMouseEnter={updateHover} onMouseMove={updateHover} onMouseLeave={() => onHover(null)}
                 aria-label={`${agendaMinuteLabel(slot.startMin)} · OS #${slot.order.id} · ${info.title} · ${info.client} · ${info.mechanic}`}
                 className="agenda-event-card block w-full rounded px-1.5 py-0.5 text-left leading-tight"
-                style={agendaEventColorStyle(info.mechanicColor)}
+                style={slot.order.status === OSStatus.CANCELLED ? undefined : agendaEventColorStyle(info.mechanicColor)}
                 data-status={slot.order.status} data-continuation={slot.isSpillover || undefined}>
                 {isClosed ? <>
                   <span className="agenda-event-time block truncate text-[10px] font-bold">{agendaMinuteLabel(slot.startMin)}</span>

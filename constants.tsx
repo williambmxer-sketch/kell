@@ -7,6 +7,7 @@ export const STATUS_CONFIG: Record<OSStatus, { label: string; color: string }> =
   [OSStatus.SCHEDULED]: { label: 'Agendado Montagem', color: 'bg-purple-100 text-purple-800 border-purple-300' },
   [OSStatus.EXECUTION]: { label: 'Em Execução', color: 'bg-orange-100 text-orange-800 border-orange-300' },
   [OSStatus.FINISHED]: { label: 'Finalizado (Qualidade)', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  [OSStatus.CANCELLED]: { label: 'Cancelada', color: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30' },
 };
 
 export const PRIORITY_CONFIG: Record<Priority, { label: string; color: string; border: string; bg: string }> = {
